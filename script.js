@@ -22,7 +22,7 @@ const colorPalette = {
   yellow: { label: 'YELLOW', fill: '#ffd45c', glow: '#ffc83d', outline: '#fff5ce' }
 };
 const colorNames = Object.keys(colorPalette);
-const gravityDirections = ['up', 'down', 'left', 'right'];
+const gravityDirections = ['up', 'right', 'down', 'left'];
 const gravityVectors = {
   down: { x: 0, y: 1, arrow: '↓' },
   left: { x: -1, y: 0, arrow: '←' },
@@ -88,9 +88,11 @@ function isColorMatched() {
 
 function setActiveColor(color) {
   if (!colorPalette[color]) return;
+  const wasMatched = isColorMatched();
   activeColor = color;
   if (player) player.color = color;
   updateColorDisplay();
+  if (!wasMatched && isColorMatched()) cycleGravityDirection();
 }
 
 function cycleActiveColor() {
@@ -112,7 +114,7 @@ function updateGravityButton() {
   gravityButton.textContent = 'GRAVITY ' + vector.arrow;
   const matched = isColorMatched();
   gravityButton.disabled = !matched;
-  gravityHint.textContent = matched ? 'MATCH! GRAVITY READY' : 'MATCH TARGET TO UNLOCK';
+  gravityHint.textContent = matched ? 'MATCH! GRAVITY ACTIVE' : 'MATCH TARGET TO UNLOCK';
   gravityButton.setAttribute(
     'aria-label',
     matched ? 'Change gravity direction. Current direction: ' + gravityDirection : 'Gravity locked. Match the target color to change direction.'
