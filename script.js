@@ -59,6 +59,7 @@ let activeColor = pickDifferentColor(targetColor);
 let gravityDirection = 'down';
 let gravityX = 0;
 let gravityY = gravityStrength;
+let gravityEffect = null;
 
 bestLabel.textContent = bestScore;
 updateColorDisplay();
@@ -103,9 +104,11 @@ function cycleActiveColor() {
 function setGravityDirection(direction) {
   const vector = gravityVectors[direction];
   if (!vector || !isColorMatched()) return;
+  const changed = gravityDirection !== direction;
   gravityDirection = direction;
   gravityX = vector.x * gravityStrength;
   gravityY = vector.y * gravityStrength;
+  if (changed) gravityEffect = { direction, startedAt: lastFrame, duration: 700 };
   updateGravityButton();
 }
 
@@ -284,7 +287,15 @@ function startGame() {
     speed: Math.max(260, width * 0.55),
     color: activeColor,
     vx: 0,
-    vy: 0
+    vy: 0,
+    animationState: 'idle',
+    animationStateTime: 0,
+    animationPhase: 0,
+    rotation: 0,
+    visualScaleX: 1,
+    visualScaleY: 1,
+    visualOffsetX: 0,
+    visualOffsetY: 0
   };
   updateColorDisplay();
   constrainPlayer();
@@ -472,27 +483,67 @@ function drawArcadeArena(time) {
   ctx.restore();
 }
 
-function drawPlayer() {
+function drawGravityEffect(time) {
+  if (!gravityEffect || !player) return;
+  const progress = (time - gravityEffect.startedAt) / gravityEffect.duration;
+  if (progress >= 1) {
+    gravityEffect = null;
+    return;
+  }
+
+  const easedProgress = 1 - Math.pow(1 - Math.max(0, progress), 3);
+  const color = colorPalette[player.color];
+  const vector = gravityVectors[gravityEffect.direction];
+  const radius = player.size * (0.7 + easedProgress * 1.4);
+  const alpha = (1 - easedProgress) * 0.8;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color.outline;
+  ctx.lineWidth = 2.5 * (1 - easedProgress) + 0.5;
+  ctx.shadowColor = color.glow;
+  ctx.shadowBlur = 14 * (1 - easedProgress);
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, radius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = color.outline;
+  ctx.font = 'bold ' + Math.max(14, player.size * 0.8) + 'px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(
+    vector.arrow,
+    player.x + vector.x * player.size * 0.8,
+    player.y + vector.y * player.size * 0.8
+  );
+  ctx.restore();
+}
+
+function drawPlayer(time) {
   if (!player) return;
+  drawGravityEffect(time);
   const { x, y, size } = player;
   const color = colorPalette[player.color];
   const halfSize = size / 2;
   const pulse = 0.8 + Math.sin(elapsed * 8) * 0.12;
 
   ctx.save();
+  ctx.translate(x + player.visualOffsetX, y + player.visualOffsetY);
+  ctx.rotate(player.rotation);
+  ctx.scale(player.visualScaleX, player.visualScaleY);
   ctx.shadowColor = color.glow;
   ctx.shadowBlur = 18 * pulse;
   ctx.fillStyle = color.fill;
-  ctx.fillRect(x - halfSize, y - halfSize, size, size);
+  ctx.fillRect(-halfSize, -halfSize, size, size);
   ctx.shadowBlur = 0;
   ctx.strokeStyle = color.outline;
   ctx.lineWidth = 2;
-  ctx.strokeRect(x - halfSize + 1, y - halfSize + 1, size - 2, size - 2);
+  ctx.strokeRect(-halfSize + 1, -halfSize + 1, size - 2, size - 2);
   ctx.fillStyle = '#153b5c';
-  ctx.fillRect(x - size * 0.28, y - size * 0.12, size * 0.16, size * 0.2);
-  ctx.fillRect(x + size * 0.12, y - size * 0.12, size * 0.16, size * 0.2);
+  ctx.fillRect(-size * 0.28, -size * 0.12, size * 0.16, size * 0.2);
+  ctx.fillRect(size * 0.12, -size * 0.12, size * 0.16, size * 0.2);
   ctx.fillStyle = '#f7d879';
-  ctx.fillRect(x - size * 0.14, y + size * 0.2, size * 0.28, Math.max(2, size * 0.07));
+  ctx.fillRect(-size * 0.14, size * 0.2, size * 0.28, Math.max(2, size * 0.07));
   ctx.restore();
 }
 
@@ -560,6 +611,80 @@ function updateColorPickups(delta) {
   }
 }
 
+function updatePlayerAnimation(inputX, inputY, delta) {
+  const gravity = gravityVectors[gravityDirection];
+  const inputAlongGravity = inputX * gravity.x + inputY * gravity.y;
+  const velocityAlongGravity = player.vx * gravity.x + player.vy * gravity.y;
+  const velocity = Math.hypot(player.vx, player.vy);
+  let nextState = 'idle';
+
+  if (inputAlongGravity < -0.15 || velocityAlongGravity < -player.speed * 0.12) {
+    nextState = 'jumping';
+  } else if (Math.hypot(inputX, inputY) > 0.1) {
+    nextState = 'moving';
+  } else if (velocityAlongGravity > 18) {
+    nextState = 'falling';
+  } else if (velocity > 26) {
+    nextState = 'moving';
+  }
+
+  if (nextState !== player.animationState) {
+    player.animationState = nextState;
+    player.animationStateTime = 0;
+  } else {
+    player.animationStateTime += delta;
+  }
+  player.animationPhase += delta * (nextState === 'moving' ? 12 : nextState === 'falling' ? 7 : 4);
+
+  const gravityIsHorizontal = gravity.x !== 0;
+  const motion = Math.min(1, velocity / player.speed);
+  let scaleAlongGravity = 1;
+  let scaleAcrossGravity = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+
+  if (nextState === 'idle') {
+    const breath = Math.sin(player.animationPhase) * 0.025;
+    scaleAlongGravity += breath;
+    scaleAcrossGravity -= breath;
+    offsetY = -Math.sin(player.animationPhase) * player.size * 0.035;
+  } else if (nextState === 'moving') {
+    const stride = Math.abs(Math.sin(player.animationPhase));
+    scaleAlongGravity += motion * 0.07;
+    scaleAcrossGravity -= motion * 0.045;
+    offsetY = -stride * player.size * 0.045;
+  } else if (nextState === 'falling') {
+    const stretch = Math.min(0.13, Math.abs(velocityAlongGravity) / player.speed * 0.13);
+    scaleAlongGravity += stretch;
+    scaleAcrossGravity -= stretch * 0.6;
+    offsetX = gravity.x * Math.sin(player.animationPhase) * player.size * 0.025;
+    offsetY = gravity.y * Math.sin(player.animationPhase) * player.size * 0.025;
+  } else {
+    scaleAlongGravity = 1.1;
+    scaleAcrossGravity = 0.91;
+    const jump = Math.sin(Math.min(player.animationStateTime / 0.24, 1) * Math.PI) * player.size * 0.14;
+    offsetX = -gravity.x * jump;
+    offsetY = -gravity.y * jump;
+  }
+
+  const targetScaleX = gravityIsHorizontal ? scaleAlongGravity : scaleAcrossGravity;
+  const targetScaleY = gravityIsHorizontal ? scaleAcrossGravity : scaleAlongGravity;
+  const smoothing = 1 - Math.exp(-delta * 14);
+  player.visualScaleX += (targetScaleX - player.visualScaleX) * smoothing;
+  player.visualScaleY += (targetScaleY - player.visualScaleY) * smoothing;
+  player.visualOffsetX += (offsetX - player.visualOffsetX) * smoothing;
+  player.visualOffsetY += (offsetY - player.visualOffsetY) * smoothing;
+
+  if (velocity > 14) {
+    const targetRotation = Math.atan2(player.vy, player.vx) + Math.PI / 2;
+    const difference = Math.atan2(
+      Math.sin(targetRotation - player.rotation),
+      Math.cos(targetRotation - player.rotation)
+    );
+    player.rotation += difference * smoothing;
+  }
+}
+
 function update(delta) {
   if (state !== 'playing') return;
 
@@ -599,6 +724,7 @@ function update(delta) {
   movePlayerAxis('x', player.vx * delta);
   movePlayerAxis('y', player.vy * delta);
   constrainPlayer();
+  updatePlayerAnimation(inputX, inputY, delta);
   updateColorPickups(delta);
 
   spawnTimer -= delta;
@@ -629,7 +755,7 @@ function update(delta) {
 function render(time) {
   drawBackground(time);
   for (const meteor of meteors) drawMeteor(meteor);
-  drawPlayer();
+  drawPlayer(time);
 }
 
 function gameLoop(time) {
