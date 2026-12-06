@@ -23,6 +23,7 @@ let spawnTimer = 0;
 let lastFrame = 0;
 let pointerHeld = false;
 let pointerX = null;
+let pointerY = null;
 let buttonDirection = 0;
 
 bestLabel.textContent = bestScore;
@@ -59,9 +60,22 @@ function resizeCanvas() {
     phase: Math.random() * Math.PI * 2
   }));
   if (player) {
-    player.x = Math.min(Math.max(player.x, player.radius), width - player.radius);
-    player.y = height - Math.max(65, height * 0.15);
+    constrainPlayer();
   }
+}
+
+function constrainPlayer() {
+  const halfSize = player.size / 2;
+  const wallWidth = Math.max(13, width * 0.045);
+  const minX = wallWidth + halfSize;
+  const maxX = width - wallWidth - halfSize;
+  const minY = height * 0.12 + halfSize;
+  const maxY = height * 0.92 - halfSize;
+
+  player.x = Math.max(minX, Math.min(maxX, player.x));
+  player.y = Math.max(minY, Math.min(maxY, player.y));
+  if (player.x === minX || player.x === maxX) player.vx = 0;
+  if (player.y === minY || player.y === maxY) player.vy = 0;
 }
 
 function startGame() {
@@ -73,9 +87,12 @@ function startGame() {
   player = {
     x: width / 2,
     y: height - Math.max(65, height * 0.15),
-    radius: Math.max(11, Math.min(15, width * 0.022)),
-    speed: Math.max(260, width * 0.55)
+    size: Math.max(24, Math.min(38, width * 0.065)),
+    speed: Math.max(260, width * 0.55),
+    vx: 0,
+    vy: 0
   };
+  constrainPlayer();
   scoreLabel.textContent = '0';
   screen.classList.add('is-hidden');
 }
@@ -244,39 +261,24 @@ function drawArcadeArena(time) {
 
 function drawPlayer() {
   if (!player) return;
-  const { x, y, radius } = player;
-  const flame = 5 + Math.sin(elapsed * 18) * 2;
+  const { x, y, size } = player;
+  const halfSize = size / 2;
+  const pulse = 0.8 + Math.sin(elapsed * 8) * 0.12;
 
   ctx.save();
-  ctx.translate(x, y);
-  ctx.shadowColor = '#b7a4ff';
-  ctx.shadowBlur = 20;
-
-  ctx.fillStyle = '#f4c77c';
-  ctx.beginPath();
-  ctx.moveTo(-radius * 0.38, radius * 0.55);
-  ctx.lineTo(0, radius + flame);
-  ctx.lineTo(radius * 0.38, radius * 0.55);
-  ctx.closePath();
-  ctx.fill();
-
-  const shipGradient = ctx.createLinearGradient(0, -radius, 0, radius);
-  shipGradient.addColorStop(0, '#ffffff');
-  shipGradient.addColorStop(1, '#9d86ff');
-  ctx.fillStyle = shipGradient;
-  ctx.beginPath();
-  ctx.moveTo(0, -radius);
-  ctx.quadraticCurveTo(radius * 0.9, -radius * 0.1, radius * 0.75, radius * 0.75);
-  ctx.lineTo(0, radius * 0.48);
-  ctx.lineTo(-radius * 0.75, radius * 0.75);
-  ctx.quadraticCurveTo(-radius * 0.9, -radius * 0.1, 0, -radius);
-  ctx.fill();
-
+  ctx.shadowColor = '#52f0dc';
+  ctx.shadowBlur = 18 * pulse;
+  ctx.fillStyle = '#42dfd0';
+  ctx.fillRect(x - halfSize, y - halfSize, size, size);
   ctx.shadowBlur = 0;
-  ctx.fillStyle = '#8474d8';
-  ctx.beginPath();
-  ctx.ellipse(0, -radius * 0.1, radius * 0.22, radius * 0.31, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.strokeStyle = '#d4fff8';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x - halfSize + 1, y - halfSize + 1, size - 2, size - 2);
+  ctx.fillStyle = '#153b5c';
+  ctx.fillRect(x - size * 0.28, y - size * 0.12, size * 0.16, size * 0.2);
+  ctx.fillRect(x + size * 0.12, y - size * 0.12, size * 0.16, size * 0.2);
+  ctx.fillStyle = '#f7d879';
+  ctx.fillRect(x - size * 0.14, y + size * 0.2, size * 0.28, Math.max(2, size * 0.07));
   ctx.restore();
 }
 
@@ -330,15 +332,36 @@ function update(delta) {
   score = Math.floor(elapsed);
   scoreLabel.textContent = score;
 
-  const left = keys.has('ArrowLeft') || keys.has('a') || keys.has('A') || buttonDirection < 0;
-  const right = keys.has('ArrowRight') || keys.has('d') || keys.has('D') || buttonDirection > 0;
-  if (left !== right) {
-    player.x += (right ? 1 : -1) * player.speed * delta;
+  let inputX = Number(keys.has('ArrowRight') || keys.has('d') || keys.has('D') || buttonDirection > 0)
+    - Number(keys.has('ArrowLeft') || keys.has('a') || keys.has('A') || buttonDirection < 0);
+  let inputY = Number(keys.has('ArrowDown') || keys.has('s') || keys.has('S'))
+    - Number(keys.has('ArrowUp') || keys.has('w') || keys.has('W'));
+
+  if (pointerHeld && pointerX !== null && pointerY !== null) {
+    const dx = pointerX - player.x;
+    const dy = pointerY - player.y;
+    const distance = Math.hypot(dx, dy);
+    inputX = distance > 5 ? dx / distance : 0;
+    inputY = distance > 5 ? dy / distance : 0;
+  } else if (inputX !== 0 && inputY !== 0) {
+    inputX *= Math.SQRT1_2;
+    inputY *= Math.SQRT1_2;
   }
-  if (pointerHeld && pointerX !== null) {
-    player.x += (pointerX - player.x) * Math.min(1, delta * 12);
+
+  const acceleration = player.speed * 9;
+  player.vx += inputX * acceleration * delta;
+  player.vy += inputY * acceleration * delta;
+  const friction = Math.exp(-7 * delta);
+  player.vx *= friction;
+  player.vy *= friction;
+  const velocity = Math.hypot(player.vx, player.vy);
+  if (velocity > player.speed) {
+    player.vx = player.vx / velocity * player.speed;
+    player.vy = player.vy / velocity * player.speed;
   }
-  player.x = Math.max(player.radius + 3, Math.min(width - player.radius - 3, player.x));
+  player.x += player.vx * delta;
+  player.y += player.vy * delta;
+  constrainPlayer();
 
   spawnTimer -= delta;
   if (spawnTimer <= 0) {
@@ -352,10 +375,12 @@ function update(delta) {
     meteor.x += meteor.drift * delta;
     meteor.rotation += delta * 0.3;
 
-    const dx = meteor.x - player.x;
-    const dy = meteor.y - player.y;
-    const collisionDistance = meteor.radius * 0.78 + player.radius * 0.64;
-    if (dx * dx + dy * dy < collisionDistance * collisionDistance) {
+    const halfSize = player.size / 2;
+    const closestX = Math.max(player.x - halfSize, Math.min(meteor.x, player.x + halfSize));
+    const closestY = Math.max(player.y - halfSize, Math.min(meteor.y, player.y + halfSize));
+    const dx = meteor.x - closestX;
+    const dy = meteor.y - closestY;
+    if (dx * dx + dy * dy < meteor.radius * meteor.radius) {
       endGame();
       return;
     }
@@ -380,7 +405,7 @@ function gameLoop(time) {
 playButton.addEventListener('click', startGame);
 window.addEventListener('resize', resizeCanvas);
 window.addEventListener('keydown', (event) => {
-  if (['ArrowLeft', 'ArrowRight', ' '].includes(event.key)) event.preventDefault();
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) event.preventDefault();
   keys.add(event.key);
   if ((event.key === ' ' || event.key === 'Enter') && state !== 'playing') startGame();
 });
@@ -388,6 +413,8 @@ window.addEventListener('keyup', (event) => keys.delete(event.key));
 window.addEventListener('blur', () => {
   keys.clear();
   pointerHeld = false;
+  pointerX = null;
+  pointerY = null;
   buttonDirection = 0;
 });
 
@@ -396,17 +423,23 @@ canvas.addEventListener('pointerdown', (event) => {
   pointerHeld = true;
   canvas.setPointerCapture(event.pointerId);
   pointerX = event.offsetX;
+  pointerY = event.offsetY;
 });
 canvas.addEventListener('pointermove', (event) => {
-  if (pointerHeld) pointerX = event.offsetX;
+  if (pointerHeld) {
+    pointerX = event.offsetX;
+    pointerY = event.offsetY;
+  }
 });
 canvas.addEventListener('pointerup', () => {
   pointerHeld = false;
   pointerX = null;
+  pointerY = null;
 });
 canvas.addEventListener('pointercancel', () => {
   pointerHeld = false;
   pointerX = null;
+  pointerY = null;
 });
 
 document.querySelectorAll('.move-button').forEach((button) => {
