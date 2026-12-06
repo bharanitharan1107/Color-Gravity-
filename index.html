@@ -17,7 +17,7 @@
     </header>
 
     <section class="game-frame" aria-label="Starfall game">
-      <canvas id="game-canvas" aria-label="Climb the platforms, match blue, green, and yellow crystals to rotate gravity, collect stars, and reach the exit.">
+      <canvas id="game-canvas" aria-label="Climb platforms, match target-color crystals to rotate gravity, collect stars, dodge moving hazards, and reach the level exit.">
         Your browser does not support HTML5 Canvas.
       </canvas>
       <div class="screen" id="screen">
@@ -39,7 +39,7 @@
         <div class="hud-metrics" aria-label="Run statistics">
           <div class="hud-metric"><span class="hud-metric-label">SCORE</span><strong class="hud-metric-value" id="score" aria-live="polite">0</strong></div>
           <div class="hud-metric" aria-label="Collected objects"><span class="hud-metric-label">COLLECTED</span><strong class="hud-metric-value" id="collected-objects">0</strong></div>
-          <div class="hud-metric" aria-label="Current level"><span class="hud-metric-label">LEVEL</span><strong class="hud-metric-value" id="current-level" title="One level per 15 seconds survived">1</strong></div>
+          <div class="hud-metric" aria-label="Current level"><span class="hud-metric-label">LEVEL</span><strong class="hud-metric-value" id="current-level" title="Current stage">1</strong></div>
         </div>
         <div class="gravity-control-group">
           <button class="gravity-button" id="gravity-button" type="button" aria-label="Change gravity direction. Current direction: down">GRAVITY ↓ DOWN</button>

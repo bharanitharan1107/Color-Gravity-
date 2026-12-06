@@ -37,7 +37,11 @@ const gravityStrength = 720;
 const colorCrystalPoints = 25;
 const starPoints = 50;
 const musicSequence = [261.63, 329.63, 392, 329.63, 293.66, 349.23, 440, 349.23];
-const levelTargetSequence = ['blue', 'green', 'yellow'];
+const levelTargetSequences = {
+  1: ['blue', 'green', 'yellow'],
+  2: ['blue', 'yellow', 'red', 'green', 'blue', 'red']
+};
+let levelTargetSequence = levelTargetSequences[1];
 
 const keys = new Set();
 const meteors = [];
@@ -46,6 +50,7 @@ let walls = [];
 let platforms = [];
 let movingPlatforms = [];
 let barriers = [];
+let movingBarriers = [];
 let spikeHazards = [];
 let rotatingObstacles = [];
 let coloredObjects = [];
@@ -377,7 +382,7 @@ function resizeCanvas() {
 function buildWorldGeometry() {
   const wallWidth = Math.max(13, width * 0.045);
   const floorY = height * 0.92;
-  const platformWidth = Math.min(width * 0.24, 190);
+  const platformWidth = level === 2 ? Math.min(width * 0.13, 135) : Math.min(width * 0.24, 190);
   const platformHeight = Math.max(11, height * 0.03);
 
   walls = [
@@ -387,31 +392,131 @@ function buildWorldGeometry() {
     { x: 0, y: floorY, width, height: height - floorY }
   ];
 
-  platforms = [
-    { x: width * 0.17, y: height * 0.75, color: '#58e6d4' },
-    { x: width * 0.37, y: height * 0.59, color: '#91a4ff' },
-    { x: width * 0.57, y: height * 0.43, color: '#70e8df' },
-    { x: width * 0.77, y: height * 0.32, color: '#f5bc68' }
-  ].map((platform) => ({
+  const platformLayout = level === 2
+    ? [
+      { x: 0.07, y: 0.78, color: '#58e6d4' },
+      { x: 0.23, y: 0.68, color: '#91a4ff' },
+      { x: 0.39, y: 0.58, color: '#70e8df' },
+      { x: 0.55, y: 0.48, color: '#f5bc68' },
+      { x: 0.71, y: 0.38, color: '#b28cff' },
+      { x: 0.83, y: 0.3, color: '#58e6d4' }
+    ].map((platform) => ({ ...platform, x: width * platform.x, y: height * platform.y }))
+    : [
+      { x: width * 0.17, y: height * 0.75, color: '#58e6d4' },
+      { x: width * 0.37, y: height * 0.59, color: '#91a4ff' },
+      { x: width * 0.57, y: height * 0.43, color: '#70e8df' },
+      { x: width * 0.77, y: height * 0.32, color: '#f5bc68' }
+    ];
+  platforms = platformLayout.map((platform) => ({
     ...platform,
     x: Math.max(wallWidth + 4, Math.min(platform.x, width - wallWidth - platformWidth - 4)),
     width: platformWidth,
     height: platformHeight
   }));
 
-  movingPlatforms = [];
+  movingPlatforms = level === 2 ? [
+    {
+      baseX: width * 0.15,
+      baseY: height * 0.73,
+      width: Math.min(width * 0.1, 105),
+      height: platformHeight,
+      axis: 'y',
+      range: height * 0.045,
+      speed: 1.15,
+      phase: 0.6,
+      color: '#70e8df'
+    },
+    {
+      baseX: width * 0.46,
+      baseY: height * 0.53,
+      width: Math.min(width * 0.1, 105),
+      height: platformHeight,
+      axis: 'x',
+      range: width * 0.045,
+      speed: 0.95,
+      phase: 1.2,
+      color: '#91a4ff'
+    },
+    {
+      baseX: width * 0.75,
+      baseY: height * 0.33,
+      width: Math.min(width * 0.1, 105),
+      height: platformHeight,
+      axis: 'y',
+      range: height * 0.04,
+      speed: 1.05,
+      phase: 2,
+      color: '#f5bc68'
+    }
+  ].map((platform) => ({
+    ...platform,
+    x: platform.baseX + (platform.axis === 'x' ? Math.sin(platform.phase) * platform.range : 0),
+    y: platform.baseY + (platform.axis === 'y' ? Math.sin(platform.phase) * platform.range : 0)
+  })) : [];
   barriers = [];
+  movingBarriers = level === 2 ? [
+    {
+      baseX: width * 0.34,
+      baseY: height * 0.48,
+      width: Math.max(7, width * 0.014),
+      height: height * 0.08,
+      axis: 'y',
+      range: height * 0.025,
+      speed: 1.3,
+      phase: 0.4,
+      color: '#ff7b99'
+    },
+    {
+      baseX: width * 0.62,
+      baseY: height * 0.31,
+      width: width * 0.1,
+      height: Math.max(7, height * 0.015),
+      axis: 'x',
+      range: width * 0.04,
+      speed: 1.05,
+      phase: 1.5,
+      color: '#ed74fa'
+    }
+  ].map((barrier) => ({
+    ...barrier,
+    x: barrier.baseX + (barrier.axis === 'x' ? Math.sin(barrier.phase) * barrier.range : 0),
+    y: barrier.baseY + (barrier.axis === 'y' ? Math.sin(barrier.phase) * barrier.range : 0)
+  })) : [];
   spikeHazards = [];
-  rotatingObstacles = [];
+  rotatingObstacles = level === 2 ? [
+    {
+      x: width * 0.32,
+      y: height * 0.54,
+      length: width * 0.12,
+      thickness: Math.max(6, width * 0.012),
+      speed: 1.2,
+      phase: 0.3,
+      color: '#ed74fa',
+      angle: 0.3
+    },
+    {
+      x: width * 0.7,
+      y: height * 0.61,
+      length: width * 0.11,
+      thickness: Math.max(6, width * 0.012),
+      speed: -0.95,
+      phase: 1.1,
+      color: '#ff7b99',
+      angle: 1.1
+    }
+  ] : [];
   coloredObjects = [];
 
   const pickupRadius = Math.max(9, Math.min(13, width * 0.022));
-  const pickupPositions = [
-    { color: 'red', requiredMatchIndex: -1, x: width * 0.25, y: floorY - pickupRadius },
-    { color: 'blue', requiredMatchIndex: 0, x: platforms[0].x + platforms[0].width * 0.55, y: platforms[0].y - pickupRadius },
-    { color: 'green', requiredMatchIndex: 1, x: platforms[1].x + platforms[1].width * 0.55, y: platforms[1].y - pickupRadius },
-    { color: 'yellow', requiredMatchIndex: 2, x: platforms[2].x + platforms[2].width * 0.55, y: platforms[2].y - pickupRadius }
-  ];
+  const pickupPositions = levelTargetSequence.map((color, index) => ({
+    color,
+    requiredMatchIndex: index,
+    x: platforms[index].x + platforms[index].width * 0.55,
+    y: platforms[index].y - pickupRadius
+  }));
+  if (level === 1) {
+    pickupPositions.unshift({ color: 'red', requiredMatchIndex: -1, x: width * 0.25, y: floorY - pickupRadius });
+  }
   colorPickups = pickupPositions.map((pickup) => ({
     color: pickup.color,
     requiredMatchIndex: pickup.requiredMatchIndex,
@@ -424,12 +529,10 @@ function buildWorldGeometry() {
   }));
 
   const starRadius = Math.max(10, Math.min(14, width * 0.024));
-  const starPositions = [
-    { x: platforms[0].x + platforms[0].width * 0.3, y: platforms[0].y - starRadius * 2.8 },
-    { x: platforms[1].x + platforms[1].width * 0.3, y: platforms[1].y - starRadius * 2.8 },
-    { x: platforms[2].x + platforms[2].width * 0.3, y: platforms[2].y - starRadius * 2.8 },
-    { x: platforms[3].x + platforms[3].width * 0.5, y: platforms[3].y - starRadius * 2.8 }
-  ];
+  const starPositions = platforms.map((platform) => ({
+    x: platform.x + platform.width * 0.3,
+    y: platform.y - starRadius * 2.8
+  }));
   starPickups = starPositions.map((position, index) => ({
     x: Math.max(width * 0.045 + starRadius + 5, Math.min(position.x, width * 0.955 - starRadius - 5)),
     y: position.y,
@@ -440,17 +543,22 @@ function buildWorldGeometry() {
     respawns: false
   }));
 
+  const finishWidth = Math.max(28, width * 0.045);
+  const finishHeight = Math.max(42, height * 0.12);
+  const lastPlatform = platforms[platforms.length - 1];
   finishPoint = {
-    x: width * 0.845,
-    y: height * 0.2,
-    width: Math.max(28, width * 0.045),
-    height: Math.max(42, height * 0.12)
+    x: level === 2
+      ? Math.min(width - wallWidth - finishWidth - 2, lastPlatform.x + lastPlatform.width * 0.55)
+      : width * 0.845,
+    y: lastPlatform.y - finishHeight,
+    width: finishWidth,
+    height: finishHeight
   };
   updateFinishGate();
 }
 
 function updateFinishGate() {
-  solidObstacles = [...walls, ...platforms];
+  solidObstacles = [...walls, ...platforms, ...movingPlatforms, ...barriers, ...movingBarriers, ...coloredObjects];
   if (finishPoint && levelMatchIndex < levelTargetSequence.length) {
     solidObstacles.push(finishPoint);
   }
@@ -494,6 +602,11 @@ function updateMovingPlatforms() {
       player.x += platform.x - oldX;
       player.y += platform.y - oldY;
     }
+  }
+  for (const barrier of movingBarriers) {
+    const movement = Math.sin(elapsed * barrier.speed + barrier.phase) * barrier.range;
+    barrier.x = barrier.baseX + (barrier.axis === 'x' ? movement : 0);
+    barrier.y = barrier.baseY + (barrier.axis === 'y' ? movement : 0);
   }
 }
 
@@ -574,12 +687,13 @@ function checkHazardCollisions() {
   return false;
 }
 
-function startGame() {
+function startGame(selectedLevel = level) {
   state = 'playing';
   score = 0;
   scoreBonus = 0;
   collectedObjectCount = 0;
-  level = 1;
+  level = levelTargetSequences[selectedLevel] ? selectedLevel : 1;
+  levelTargetSequence = levelTargetSequences[level];
   levelMatchIndex = 0;
   elapsed = 0;
   gravityDirection = 'down';
@@ -595,16 +709,7 @@ function startGame() {
   pointerY = null;
   targetColor = levelTargetSequence[0];
   activeColor = 'red';
-  player = null;
-  updateFinishGate();
-  colorPickups.forEach((pickup) => {
-    pickup.collected = false;
-    pickup.respawnTimer = 0;
-  });
-  starPickups.forEach((pickup) => {
-    pickup.collected = false;
-    pickup.respawnTimer = 0;
-  });
+  buildWorldGeometry();
   collectionEffects.length = 0;
   player = {
     x: width * 0.1,
@@ -641,10 +746,11 @@ function endGame() {
     bestLabel.textContent = bestScore;
     saveBestScore();
   }
-  screenEyebrow.textContent = 'NICE RUN, PILOT';
-  screenTitle.innerHTML = 'You lasted<br><span>' + Math.floor(elapsed) + ' seconds.</span>';
-  screenCopy.textContent = 'A hazard got you. Ready to take another orbit?';
-  playButton.innerHTML = 'PLAY AGAIN <span aria-hidden="true">→</span>';
+  screenEyebrow.textContent = 'LEVEL ' + level + ' TRY AGAIN';
+  screenTitle.innerHTML = 'The orbit<br><span>shifted.</span>';
+  screenCopy.textContent = 'A moving hazard caught you. Try Level ' + level + ' again.';
+  playButton.innerHTML = 'RETRY LEVEL ' + level + ' <span aria-hidden="true">→</span>';
+  screen.classList.remove('is-complete');
   screen.classList.remove('is-hidden');
 }
 
@@ -657,12 +763,19 @@ function completeLevel() {
     saveBestScore();
   }
   playLevelCompleteSound();
-  screenEyebrow.textContent = 'LEVEL 1 COMPLETE';
-  screenTitle.innerHTML = 'You found<br><span>your orbit.</span>';
-  screenCopy.textContent = 'Score: ' + score + ' · Collectibles: ' + collectedObjectCount + '. Ready to play Level 1 again?';
-  playButton.innerHTML = 'PLAY LEVEL 1 AGAIN <span aria-hidden="true">→</span>';
+  screenEyebrow.textContent = 'LEVEL ' + level + ' COMPLETE';
+  screenTitle.innerHTML = level === 1 ? 'One more<br><span>orbit awaits.</span>' : 'Campaign<br><span>complete!</span>';
+  screenCopy.textContent = 'Score: ' + score + ' · Collectibles: ' + collectedObjectCount + '.'
+    + (level === 1 ? ' Level 2 is unlocked.' : ' You completed both levels.');
+  playButton.innerHTML = level === 1
+    ? 'START LEVEL 2 <span aria-hidden="true">→</span>'
+    : 'REPLAY LEVEL 2 <span aria-hidden="true">→</span>';
   screen.classList.add('is-complete');
   screen.classList.remove('is-hidden');
+}
+
+function playSelectedLevel() {
+  startGame(state === 'complete' && level === 1 ? 2 : level);
 }
 
 function drawBackground(time) {
@@ -800,7 +913,7 @@ function drawArcadeArena(time) {
     ctx.restore();
   }
 
-  for (const barrier of barriers) {
+  for (const barrier of barriers.concat(movingBarriers)) {
     ctx.save();
     ctx.shadowColor = barrier.color;
     ctx.shadowBlur = 14;
@@ -1364,7 +1477,7 @@ function gameLoop(time) {
   requestAnimationFrame(gameLoop);
 }
 
-playButton.addEventListener('click', startGame);
+playButton.addEventListener('click', playSelectedLevel);
 soundToggleButton.addEventListener('click', toggleSound);
 activeColorButton.addEventListener('click', cycleActiveColor);
 gravityButton.addEventListener('click', cycleGravityDirection);
@@ -1374,7 +1487,7 @@ window.addEventListener('keydown', (event) => {
   if (gravityKeyDirections[event.key]) setGravityDirection(gravityKeyDirections[event.key]);
   if (event.key.toLowerCase() === 'c') cycleActiveColor();
   keys.add(event.key);
-  if ((event.key === ' ' || event.key === 'Enter') && state !== 'playing') startGame();
+  if ((event.key === ' ' || event.key === 'Enter') && state !== 'playing') playSelectedLevel();
 });
 window.addEventListener('keyup', (event) => keys.delete(event.key));
 window.addEventListener('blur', () => {
