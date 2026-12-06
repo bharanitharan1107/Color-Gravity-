@@ -35,6 +35,10 @@ const gravityStrength = 720;
 const keys = new Set();
 const meteors = [];
 let stars = [];
+let walls = [];
+let platforms = [];
+let coloredObjects = [];
+let solidObstacles = [];
 let width = 0;
 let height = 0;
 let pixelRatio = 1;
@@ -139,6 +143,7 @@ function resizeCanvas() {
   canvas.width = Math.round(width * pixelRatio);
   canvas.height = Math.round(height * pixelRatio);
   ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  buildWorldGeometry();
   stars = Array.from({ length: Math.round(width * height / 4200) }, () => ({
     x: Math.random() * width,
     y: Math.random() * height,
@@ -148,6 +153,44 @@ function resizeCanvas() {
   if (player) {
     constrainPlayer();
   }
+}
+
+function buildWorldGeometry() {
+  const wallWidth = Math.max(13, width * 0.045);
+  const floorY = height * 0.92;
+  const platformWidth = Math.min(width * 0.24, 190);
+  const platformHeight = Math.max(11, height * 0.03);
+
+  walls = [
+    { x: 0, y: 0, width, height: height * 0.12 },
+    { x: 0, y: height * 0.12, width: wallWidth, height: height * 0.8 },
+    { x: width - wallWidth, y: height * 0.12, width: wallWidth, height: height * 0.8 },
+    { x: 0, y: floorY, width, height: height - floorY }
+  ];
+
+  platforms = [
+    { x: width * 0.68, y: height * 0.36, color: '#58e6d4', prop: 'crystal' },
+    { x: width * 0.69, y: height * 0.57, color: '#ff86ae', prop: 'console' },
+    { x: width * 0.12, y: height * 0.72, color: '#f5bc68', prop: 'plant' }
+  ].map((platform) => ({
+    ...platform,
+    x: Math.max(wallWidth + 4, Math.min(platform.x, width - wallWidth - platformWidth - 4)),
+    width: platformWidth,
+    height: platformHeight
+  }));
+
+  coloredObjects = platforms.map((platform) => {
+    const propX = platform.x + platform.width * (platform.prop === 'console' ? 0.72 : 0.22);
+    if (platform.prop === 'crystal') {
+      return { type: 'crystal', x: propX - 6, y: platform.y - 22, width: 12, height: 16, color: platform.color };
+    }
+    if (platform.prop === 'console') {
+      return { type: 'console', x: propX - 12, y: platform.y - 19, width: 24, height: 17, color: platform.color };
+    }
+    return { type: 'plant', x: propX - 9, y: platform.y - 28, width: 19, height: 20, color: platform.color };
+  });
+
+  solidObstacles = [...walls, ...platforms, ...coloredObjects];
 }
 
 function constrainPlayer() {
@@ -162,6 +205,35 @@ function constrainPlayer() {
   player.y = Math.max(minY, Math.min(maxY, player.y));
   if (player.x === minX || player.x === maxX) player.vx = 0;
   if (player.y === minY || player.y === maxY) player.vy = 0;
+}
+
+function movePlayerAxis(axis, distance) {
+  if (distance === 0) return;
+
+  const halfSize = player.size / 2;
+  player[axis] += distance;
+
+  for (const obstacle of solidObstacles) {
+    const playerRect = {
+      x: player.x - halfSize,
+      y: player.y - halfSize,
+      width: player.size,
+      height: player.size
+    };
+    const overlaps = playerRect.x < obstacle.x + obstacle.width
+      && playerRect.x + playerRect.width > obstacle.x
+      && playerRect.y < obstacle.y + obstacle.height
+      && playerRect.y + playerRect.height > obstacle.y;
+    if (!overlaps) continue;
+
+    if (axis === 'x') {
+      player.x = distance > 0 ? obstacle.x - halfSize : obstacle.x + obstacle.width + halfSize;
+      player.vx = 0;
+    } else {
+      player.y = distance > 0 ? obstacle.y - halfSize : obstacle.y + obstacle.height + halfSize;
+      player.vy = 0;
+    }
+  }
 }
 
 function startGame() {
@@ -287,67 +359,61 @@ function drawArcadeArena(time) {
   ctx.lineTo(width, floorY + (height - floorY) * 0.48);
   ctx.stroke();
 
-  const platformWidth = Math.min(width * 0.24, 190);
-  const platformHeight = Math.max(11, height * 0.03);
-  const platforms = [
-    { x: width * 0.68, y: height * 0.36, color: '#58e6d4', prop: 'crystal' },
-    { x: width * 0.69, y: height * 0.57, color: '#ff86ae', prop: 'console' },
-    { x: width * 0.12, y: height * 0.72, color: '#f5bc68', prop: 'plant' }
-  ];
-
   for (const platform of platforms) {
-    const x = Math.max(wallWidth + 4, Math.min(platform.x, width - wallWidth - platformWidth - 4));
     ctx.shadowColor = platform.color;
     ctx.shadowBlur = 12;
     ctx.fillStyle = 'rgba(22, 31, 69, 0.96)';
-    ctx.fillRect(x, platform.y, platformWidth, platformHeight);
+    ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
     ctx.shadowBlur = 0;
     ctx.fillStyle = platform.color;
-    ctx.fillRect(x, platform.y, platformWidth, 4);
+    ctx.fillRect(platform.x, platform.y, platform.width, 4);
     ctx.fillStyle = 'rgba(213, 227, 255, 0.42)';
-    ctx.fillRect(x + 5, platform.y + 5, platformWidth - 10, 1);
+    ctx.fillRect(platform.x + 5, platform.y + 5, platform.width - 10, 1);
     ctx.fillStyle = 'rgba(9, 15, 41, 0.8)';
-    ctx.fillRect(x + 8, platform.y + platformHeight - 3, platformWidth - 16, 3);
+    ctx.fillRect(platform.x + 8, platform.y + platform.height - 3, platform.width - 16, 3);
+  }
 
-    const propX = x + platformWidth * (platform.prop === 'console' ? 0.72 : 0.22);
-    const propY = platform.y - (platform.prop === 'console' ? 19 : 17);
-    if (platform.prop === 'crystal') {
-      ctx.shadowColor = platform.color;
+  for (const object of coloredObjects) {
+    if (object.type === 'crystal') {
+      const centerX = object.x + object.width / 2;
+      ctx.shadowColor = object.color;
       ctx.shadowBlur = 12;
-      ctx.fillStyle = platform.color;
+      ctx.fillStyle = object.color;
       ctx.beginPath();
-      ctx.moveTo(propX, propY - 5);
-      ctx.lineTo(propX + 6, propY + 5);
-      ctx.lineTo(propX, propY + 11);
-      ctx.lineTo(propX - 6, propY + 5);
+      ctx.moveTo(centerX, object.y);
+      ctx.lineTo(centerX + object.width / 2, object.y + object.height * 0.62);
+      ctx.lineTo(centerX, object.y + object.height);
+      ctx.lineTo(centerX - object.width / 2, object.y + object.height * 0.62);
       ctx.closePath();
       ctx.fill();
       ctx.shadowBlur = 0;
-    } else if (platform.prop === 'console') {
+    } else if (object.type === 'console') {
       ctx.fillStyle = '#28345d';
-      ctx.fillRect(propX - 12, propY, 24, 17);
-      ctx.fillStyle = platform.color;
-      ctx.fillRect(propX - 8, propY + 3, 16, 2);
+      ctx.fillRect(object.x, object.y, object.width, object.height);
+      ctx.fillStyle = object.color;
+      ctx.fillRect(object.x + 4, object.y + 3, object.width - 8, 2);
       ctx.fillStyle = '#f6d279';
       ctx.beginPath();
-      ctx.arc(propX + 6, propY + 10, 2, 0, Math.PI * 2);
+      ctx.arc(object.x + object.width - 6, object.y + 10, 2, 0, Math.PI * 2);
       ctx.fill();
     } else {
+      const centerX = object.x + 10;
+      const stemY = object.y + object.height;
       ctx.strokeStyle = '#79e2a8';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(propX, propY + 9);
-      ctx.lineTo(propX - 6, propY - 2);
-      ctx.moveTo(propX, propY + 9);
-      ctx.lineTo(propX + 7, propY - 5);
-      ctx.moveTo(propX, propY + 9);
-      ctx.lineTo(propX + 1, propY - 8);
+      ctx.moveTo(centerX, stemY);
+      ctx.lineTo(object.x + 3, object.y + 9);
+      ctx.moveTo(centerX, stemY);
+      ctx.lineTo(object.x + 16, object.y + 6);
+      ctx.moveTo(centerX, stemY);
+      ctx.lineTo(centerX, object.y + 3);
       ctx.stroke();
       ctx.fillStyle = '#f1a6c5';
       ctx.beginPath();
-      ctx.arc(propX - 6, propY - 2, 3, 0, Math.PI * 2);
-      ctx.arc(propX + 7, propY - 5, 3, 0, Math.PI * 2);
-      ctx.arc(propX + 1, propY - 8, 3, 0, Math.PI * 2);
+      ctx.arc(object.x + 3, object.y + 9, 3, 0, Math.PI * 2);
+      ctx.arc(object.x + 16, object.y + 6, 3, 0, Math.PI * 2);
+      ctx.arc(centerX, object.y + 3, 3, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -457,8 +523,8 @@ function update(delta) {
     player.vx = player.vx / velocity * player.speed;
     player.vy = player.vy / velocity * player.speed;
   }
-  player.x += player.vx * delta;
-  player.y += player.vy * delta;
+  movePlayerAxis('x', player.vx * delta);
+  movePlayerAxis('y', player.vy * delta);
   constrainPlayer();
 
   spawnTimer -= delta;
