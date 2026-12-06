@@ -138,6 +138,21 @@ h1 span { color: #b8a6ff; }
 .keycap { min-width: 19px; padding: 4px 5px; border: 1px solid rgba(208, 211, 240, 0.2); border-radius: 3px; text-align: center; color: #e6e4f2; }
 .hint-divider { margin: 0 3px; color: #777b91; }
 
+.color-status {
+  position: absolute;
+  z-index: 1;
+  top: 20px;
+  left: 22px;
+  display: flex;
+  gap: 16px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.color-readout { display: flex; align-items: center; gap: 6px; color: #f1f2ff; }
+.color-readout-label { color: #9da4c2; }
+.color-swatch { width: 9px; height: 9px; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 2px; }
 .live-score { position: absolute; z-index: 1; top: 21px; right: 24px; color: #aeb2c7; }
 .live-score span { margin-left: 8px; color: white; }
 .game-footer { height: 34px; font-size: 9px; }
@@ -187,6 +202,8 @@ h1 span { color: #b8a6ff; }
   #play-button { padding: 12px 14px; }
   .control-hint { margin-top: 13px; font-size: 9px; }
   .live-score { top: 15px; right: 16px; font-size: 9px; }
+  .color-status { top: 15px; left: 13px; gap: 9px; font-size: 8px; }
+  .color-readout { gap: 4px; }
   .mobile-controls { display: grid; }
   .game-footer { font-size: 8px; }
 }

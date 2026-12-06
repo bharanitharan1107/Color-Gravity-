@@ -7,6 +7,18 @@ const bestLabel = document.querySelector('#best-score');
 const screenEyebrow = document.querySelector('#screen-eyebrow');
 const screenTitle = document.querySelector('#screen-title');
 const screenCopy = document.querySelector('#screen-copy');
+const activeColorLabel = document.querySelector('#active-color-label');
+const activeColorSwatch = document.querySelector('#active-color-swatch');
+const targetColorLabel = document.querySelector('#target-color-label');
+const targetColorSwatch = document.querySelector('#target-color-swatch');
+
+const colorPalette = {
+  red: { label: 'RED', fill: '#ff5d73', glow: '#ff4968', outline: '#ffe0e5' },
+  blue: { label: 'BLUE', fill: '#55a8ff', glow: '#459bff', outline: '#e0f0ff' },
+  green: { label: 'GREEN', fill: '#43dda0', glow: '#3be69f', outline: '#dcffef' },
+  yellow: { label: 'YELLOW', fill: '#ffd45c', glow: '#ffc83d', outline: '#fff5ce' }
+};
+const colorNames = Object.keys(colorPalette);
 
 const keys = new Set();
 const meteors = [];
@@ -25,8 +37,24 @@ let pointerHeld = false;
 let pointerX = null;
 let pointerY = null;
 const touchDirections = new Set();
+let activeColor = pickColor();
+let targetColor = pickColor();
 
 bestLabel.textContent = bestScore;
+updateColorDisplay();
+
+function pickColor() {
+  return colorNames[Math.floor(Math.random() * colorNames.length)];
+}
+
+function updateColorDisplay() {
+  const active = colorPalette[activeColor];
+  const target = colorPalette[targetColor];
+  activeColorLabel.textContent = active.label;
+  activeColorSwatch.style.backgroundColor = active.fill;
+  targetColorLabel.textContent = target.label;
+  targetColorSwatch.style.backgroundColor = target.fill;
+}
 
 function readBestScore() {
   try {
@@ -89,14 +117,18 @@ function startGame() {
   pointerHeld = false;
   pointerX = null;
   pointerY = null;
+  activeColor = pickColor();
+  targetColor = pickColor();
   player = {
     x: width / 2,
     y: height - Math.max(65, height * 0.15),
     size: Math.max(24, Math.min(38, width * 0.065)),
     speed: Math.max(260, width * 0.55),
+    color: activeColor,
     vx: 0,
     vy: 0
   };
+  updateColorDisplay();
   constrainPlayer();
   scoreLabel.textContent = '0';
   screen.classList.add('is-hidden');
@@ -267,16 +299,17 @@ function drawArcadeArena(time) {
 function drawPlayer() {
   if (!player) return;
   const { x, y, size } = player;
+  const color = colorPalette[player.color];
   const halfSize = size / 2;
   const pulse = 0.8 + Math.sin(elapsed * 8) * 0.12;
 
   ctx.save();
-  ctx.shadowColor = '#52f0dc';
+  ctx.shadowColor = color.glow;
   ctx.shadowBlur = 18 * pulse;
-  ctx.fillStyle = '#42dfd0';
+  ctx.fillStyle = color.fill;
   ctx.fillRect(x - halfSize, y - halfSize, size, size);
   ctx.shadowBlur = 0;
-  ctx.strokeStyle = '#d4fff8';
+  ctx.strokeStyle = color.outline;
   ctx.lineWidth = 2;
   ctx.strokeRect(x - halfSize + 1, y - halfSize + 1, size - 2, size - 2);
   ctx.fillStyle = '#153b5c';
