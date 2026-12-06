@@ -96,17 +96,19 @@ function endGame() {
 
 function drawBackground(time) {
   const gradient = ctx.createLinearGradient(0, 0, width, height);
-  gradient.addColorStop(0, '#11152b');
-  gradient.addColorStop(0.55, '#0c1022');
-  gradient.addColorStop(1, '#17112a');
+  gradient.addColorStop(0, '#131b3d');
+  gradient.addColorStop(0.55, '#111733');
+  gradient.addColorStop(1, '#25143d');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);
 
-  const glow = ctx.createRadialGradient(width * 0.72, height * 0.28, 0, width * 0.72, height * 0.28, width * 0.65);
-  glow.addColorStop(0, 'rgba(95, 73, 164, 0.17)');
-  glow.addColorStop(1, 'rgba(95, 73, 164, 0)');
+  const glow = ctx.createRadialGradient(width * 0.5, height * 0.45, 0, width * 0.5, height * 0.45, width * 0.7);
+  glow.addColorStop(0, 'rgba(64, 115, 190, 0.17)');
+  glow.addColorStop(1, 'rgba(64, 115, 190, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
+
+  drawArcadeArena(time);
 
   for (const star of stars) {
     const alpha = 0.3 + (Math.sin(time * 0.0015 + star.phase) + 1) * 0.28;
@@ -115,6 +117,129 @@ function drawBackground(time) {
     ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
     ctx.fill();
   }
+}
+
+function drawArcadeArena(time) {
+  const wallWidth = Math.max(13, width * 0.045);
+  const floorY = height * 0.92;
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(7, 12, 34, 0.3)';
+  ctx.fillRect(0, 0, width, height * 0.12);
+  ctx.fillStyle = 'rgba(110, 150, 231, 0.13)';
+  ctx.fillRect(0, height * 0.12, width, 2);
+
+  for (let i = 0; i < 7; i++) {
+    const x = width * (0.12 + i * 0.12);
+    ctx.fillStyle = i % 2 ? 'rgba(125, 141, 215, 0.045)' : 'rgba(95, 222, 227, 0.035)';
+    ctx.fillRect(x, height * 0.16, width * 0.055, height * 0.7);
+    ctx.fillStyle = 'rgba(178, 191, 255, 0.12)';
+    ctx.fillRect(x, height * 0.16, 1, height * 0.7);
+  }
+
+  for (const side of [0, width - wallWidth]) {
+    const isLeft = side === 0;
+    ctx.fillStyle = 'rgba(13, 19, 50, 0.88)';
+    ctx.fillRect(side, height * 0.12, wallWidth, height * 0.8);
+    ctx.fillStyle = isLeft ? 'rgba(70, 231, 215, 0.78)' : 'rgba(255, 124, 174, 0.78)';
+    ctx.fillRect(isLeft ? side + wallWidth - 3 : side, height * 0.12, 3, height * 0.8);
+
+    for (let i = 0; i < 4; i++) {
+      const y = height * (0.21 + i * 0.16);
+      ctx.fillStyle = 'rgba(149, 169, 240, 0.2)';
+      ctx.fillRect(side + wallWidth * 0.25, y, wallWidth * 0.5, 2);
+      ctx.fillStyle = i % 2 ? '#f5bc68' : (isLeft ? '#58e6d4' : '#f47cac');
+      ctx.globalAlpha = 0.65 + Math.sin(time * 0.003 + i) * 0.2;
+      ctx.beginPath();
+      ctx.arc(side + wallWidth / 2, y + 9, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  ctx.fillStyle = 'rgba(12, 18, 45, 0.92)';
+  ctx.fillRect(0, floorY, width, height - floorY);
+  ctx.fillStyle = 'rgba(83, 229, 218, 0.7)';
+  ctx.fillRect(0, floorY, width, 2);
+  const tileSize = Math.max(28, width * 0.055);
+  ctx.strokeStyle = 'rgba(119, 157, 223, 0.12)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= width; x += tileSize) {
+    ctx.beginPath();
+    ctx.moveTo(x, floorY);
+    ctx.lineTo(x, height);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(0, floorY + (height - floorY) * 0.48);
+  ctx.lineTo(width, floorY + (height - floorY) * 0.48);
+  ctx.stroke();
+
+  const platformWidth = Math.min(width * 0.24, 190);
+  const platformHeight = Math.max(11, height * 0.03);
+  const platforms = [
+    { x: width * 0.68, y: height * 0.36, color: '#58e6d4', prop: 'crystal' },
+    { x: width * 0.69, y: height * 0.57, color: '#ff86ae', prop: 'console' },
+    { x: width * 0.12, y: height * 0.72, color: '#f5bc68', prop: 'plant' }
+  ];
+
+  for (const platform of platforms) {
+    const x = Math.max(wallWidth + 4, Math.min(platform.x, width - wallWidth - platformWidth - 4));
+    ctx.shadowColor = platform.color;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = 'rgba(22, 31, 69, 0.96)';
+    ctx.fillRect(x, platform.y, platformWidth, platformHeight);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = platform.color;
+    ctx.fillRect(x, platform.y, platformWidth, 4);
+    ctx.fillStyle = 'rgba(213, 227, 255, 0.42)';
+    ctx.fillRect(x + 5, platform.y + 5, platformWidth - 10, 1);
+    ctx.fillStyle = 'rgba(9, 15, 41, 0.8)';
+    ctx.fillRect(x + 8, platform.y + platformHeight - 3, platformWidth - 16, 3);
+
+    const propX = x + platformWidth * (platform.prop === 'console' ? 0.72 : 0.22);
+    const propY = platform.y - (platform.prop === 'console' ? 19 : 17);
+    if (platform.prop === 'crystal') {
+      ctx.shadowColor = platform.color;
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = platform.color;
+      ctx.beginPath();
+      ctx.moveTo(propX, propY - 5);
+      ctx.lineTo(propX + 6, propY + 5);
+      ctx.lineTo(propX, propY + 11);
+      ctx.lineTo(propX - 6, propY + 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    } else if (platform.prop === 'console') {
+      ctx.fillStyle = '#28345d';
+      ctx.fillRect(propX - 12, propY, 24, 17);
+      ctx.fillStyle = platform.color;
+      ctx.fillRect(propX - 8, propY + 3, 16, 2);
+      ctx.fillStyle = '#f6d279';
+      ctx.beginPath();
+      ctx.arc(propX + 6, propY + 10, 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = '#79e2a8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(propX, propY + 9);
+      ctx.lineTo(propX - 6, propY - 2);
+      ctx.moveTo(propX, propY + 9);
+      ctx.lineTo(propX + 7, propY - 5);
+      ctx.moveTo(propX, propY + 9);
+      ctx.lineTo(propX + 1, propY - 8);
+      ctx.stroke();
+      ctx.fillStyle = '#f1a6c5';
+      ctx.beginPath();
+      ctx.arc(propX - 6, propY - 2, 3, 0, Math.PI * 2);
+      ctx.arc(propX + 7, propY - 5, 3, 0, Math.PI * 2);
+      ctx.arc(propX + 1, propY - 8, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 
 function drawPlayer() {

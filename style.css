@@ -91,7 +91,7 @@ canvas {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: linear-gradient(90deg, rgba(8, 10, 23, 0.79), rgba(8, 10, 23, 0.53) 55%, rgba(8, 10, 23, 0.2));
+  background: linear-gradient(90deg, rgba(8, 10, 23, 0.58), rgba(8, 10, 23, 0.3) 55%, rgba(8, 10, 23, 0.08));
   transition: opacity 220ms ease, visibility 220ms ease;
 }
 
@@ -161,7 +161,7 @@ h1 span { color: #b8a6ff; }
   .game-header { height: 54px; }
   .game-hint { display: none; }
   .game-frame { margin: 14px 0; aspect-ratio: 4 / 5; max-height: calc(100svh - 126px); }
-  .screen { align-items: start; padding: 13% 8%; background: linear-gradient(180deg, rgba(8, 10, 23, 0.42), rgba(8, 10, 23, 0.2) 60%, rgba(8, 10, 23, 0.1)); }
+  .screen { align-items: start; padding: 13% 8%; background: linear-gradient(180deg, rgba(8, 10, 23, 0.58), rgba(8, 10, 23, 0.24) 60%, rgba(8, 10, 23, 0.08)); }
   .screen-card { transform: none; }
   .eyebrow { font-size: 9px; margin-bottom: 12px; }
   h1 { font-size: clamp(39px, 12vw, 58px); }
