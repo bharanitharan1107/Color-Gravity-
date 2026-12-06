@@ -408,6 +408,14 @@ function updateCampaignDisplay() {
   const completedCount = campaignProgress.completedLevels.length;
   campaignProgressLabel.textContent = 'CAMPAIGN ' + completedCount + '/3 COMPLETE · LEVEL '
     + campaignProgress.unlockedLevel + (completedCount === 3 ? ' REPLAYABLE' : ' UNLOCKED');
+  if (state === 'ready') {
+    const startLabel = completedCount === 0 && campaignProgress.unlockedLevel === 1
+      ? 'LET’S PLAY'
+      : completedCount === 3
+        ? 'REPLAY LEVEL 3'
+        : 'CONTINUE LEVEL ' + campaignProgress.unlockedLevel;
+    playButton.innerHTML = startLabel + ' <span aria-hidden="true">→</span>';
+  }
 
   for (const button of levelSelectButtons) {
     const levelNumber = Number(button.dataset.level);
