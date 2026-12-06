@@ -501,7 +501,30 @@ function buildWorldGeometry() {
       phase: 2,
       color: '#f5bc68'
     }
-  ] : [];
+  ] : [
+    {
+      baseX: width * 0.4,
+      baseY: height * 0.81,
+      width: Math.min(width * 0.14, 140),
+      height: platformHeight,
+      axis: 'x',
+      range: width * 0.05,
+      speed: 0.75,
+      phase: 0.8,
+      color: '#91a4ff'
+    },
+    {
+      baseX: width * 0.79,
+      baseY: height * 0.56,
+      width: Math.min(width * 0.12, 120),
+      height: platformHeight,
+      axis: 'y',
+      range: height * 0.07,
+      speed: 0.85,
+      phase: 1.2,
+      color: '#70e8df'
+    }
+  ];
   movingPlatforms = movingPlatformLayout.map((platform) => ({
     ...platform,
     x: platform.baseX + (platform.axis === 'x' ? Math.sin(platform.phase) * platform.range : 0),
@@ -703,19 +726,39 @@ function updateMovingPlatforms() {
   for (const platform of movingPlatforms) {
     const oldX = platform.x;
     const oldY = platform.y;
+    const supported = player && playerSupportedOnPlatform(platform, oldX, oldY);
     const movement = Math.sin(elapsed * platform.speed + platform.phase) * platform.range;
     platform.x = platform.baseX + (platform.axis === 'x' ? movement : 0);
     platform.y = platform.baseY + (platform.axis === 'y' ? movement : 0);
 
-    if (player && playerSupportedOnPlatform(platform, oldX, oldY)) {
+    if (supported) {
       player.x += platform.x - oldX;
       player.y += platform.y - oldY;
+    } else if (player) {
+      resolvePlayerAgainstMovingPlatform(platform);
     }
   }
   for (const barrier of movingBarriers) {
     const movement = Math.sin(elapsed * barrier.speed + barrier.phase) * barrier.range;
     barrier.x = barrier.baseX + (barrier.axis === 'x' ? movement : 0);
     barrier.y = barrier.baseY + (barrier.axis === 'y' ? movement : 0);
+  }
+}
+
+function resolvePlayerAgainstMovingPlatform(platform) {
+  if (!playerOverlapsRect(platform)) return;
+
+  const halfSize = player.size / 2;
+  if (platform.axis === 'x') {
+    player.x = player.x < platform.x + platform.width / 2
+      ? platform.x - halfSize
+      : platform.x + platform.width + halfSize;
+    player.vx = 0;
+  } else {
+    player.y = player.y < platform.y + platform.height / 2
+      ? platform.y - halfSize
+      : platform.y + platform.height + halfSize;
+    player.vy = 0;
   }
 }
 
