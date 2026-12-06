@@ -11,6 +11,7 @@ const activeColorLabel = document.querySelector('#active-color-label');
 const activeColorSwatch = document.querySelector('#active-color-swatch');
 const targetColorLabel = document.querySelector('#target-color-label');
 const targetColorSwatch = document.querySelector('#target-color-swatch');
+const gravityButton = document.querySelector('#gravity-button');
 
 const colorPalette = {
   red: { label: 'RED', fill: '#ff5d73', glow: '#ff4968', outline: '#ffe0e5' },
@@ -19,6 +20,15 @@ const colorPalette = {
   yellow: { label: 'YELLOW', fill: '#ffd45c', glow: '#ffc83d', outline: '#fff5ce' }
 };
 const colorNames = Object.keys(colorPalette);
+const gravityDirections = ['up', 'down', 'left', 'right'];
+const gravityVectors = {
+  down: { x: 0, y: 1, arrow: '↓' },
+  left: { x: -1, y: 0, arrow: '←' },
+  up: { x: 0, y: -1, arrow: '↑' },
+  right: { x: 1, y: 0, arrow: '→' }
+};
+const gravityKeyDirections = { '1': 'up', '2': 'down', '3': 'left', '4': 'right' };
+const gravityStrength = 720;
 
 const keys = new Set();
 const meteors = [];
@@ -39,9 +49,13 @@ let pointerY = null;
 const touchDirections = new Set();
 let activeColor = pickColor();
 let targetColor = pickColor();
+let gravityDirection = 'down';
+let gravityX = 0;
+let gravityY = gravityStrength;
 
 bestLabel.textContent = bestScore;
 updateColorDisplay();
+updateGravityButton();
 
 function pickColor() {
   return colorNames[Math.floor(Math.random() * colorNames.length)];
@@ -54,6 +68,26 @@ function updateColorDisplay() {
   activeColorSwatch.style.backgroundColor = active.fill;
   targetColorLabel.textContent = target.label;
   targetColorSwatch.style.backgroundColor = target.fill;
+}
+
+function setGravityDirection(direction) {
+  const vector = gravityVectors[direction];
+  if (!vector) return;
+  gravityDirection = direction;
+  gravityX = vector.x * gravityStrength;
+  gravityY = vector.y * gravityStrength;
+  updateGravityButton();
+}
+
+function updateGravityButton() {
+  const vector = gravityVectors[gravityDirection];
+  gravityButton.textContent = 'GRAVITY ' + vector.arrow;
+  gravityButton.setAttribute('aria-label', 'Change gravity direction. Current direction: ' + gravityDirection);
+}
+
+function cycleGravityDirection() {
+  const nextIndex = (gravityDirections.indexOf(gravityDirection) + 1) % gravityDirections.length;
+  setGravityDirection(gravityDirections[nextIndex]);
 }
 
 function readBestScore() {
@@ -392,6 +426,8 @@ function update(delta) {
   const friction = Math.exp(-7 * delta);
   player.vx *= friction;
   player.vy *= friction;
+  player.vx += gravityX * delta;
+  player.vy += gravityY * delta;
   const velocity = Math.hypot(player.vx, player.vy);
   if (velocity > player.speed) {
     player.vx = player.vx / velocity * player.speed;
@@ -441,9 +477,11 @@ function gameLoop(time) {
 }
 
 playButton.addEventListener('click', startGame);
+gravityButton.addEventListener('click', cycleGravityDirection);
 window.addEventListener('resize', resizeCanvas);
 window.addEventListener('keydown', (event) => {
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) event.preventDefault();
+  if (gravityKeyDirections[event.key]) setGravityDirection(gravityKeyDirections[event.key]);
   keys.add(event.key);
   if ((event.key === ' ' || event.key === 'Enter') && state !== 'playing') startGame();
 });

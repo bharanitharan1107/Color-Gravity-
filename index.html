@@ -23,7 +23,7 @@
         <div class="screen-card">
           <div class="eyebrow" id="screen-eyebrow">A LITTLE COSMIC CHALLENGE</div>
           <h1 id="screen-title">Find your<br><span>safe orbit.</span></h1>
-          <p id="screen-copy">Meteors are falling. Keep moving and see how long you can last.</p>
+          <p id="screen-copy">Arrows or WASD steer. Press 1–4 for up, down, left, or right gravity, or tap GRAVITY to cycle.</p>
           <button id="play-button" type="button">LET’S PLAY <span aria-hidden="true">→</span></button>
           <div class="control-hint"><span class="keycap">↑</span><span class="keycap">←</span><span class="keycap">↓</span><span class="keycap">→</span> or <span class="keycap">W</span><span class="keycap">A</span><span class="keycap">S</span><span class="keycap">D</span> to move <span class="hint-divider">·</span> drag on touch</div>
         </div>
@@ -33,6 +33,7 @@
         <div class="color-readout"><span class="color-readout-label">TARGET</span><span class="color-swatch" id="target-color-swatch"></span><span id="target-color-label">RED</span></div>
       </div>
       <div class="live-score" aria-live="polite">SCORE <span id="score">0</span></div>
+      <button class="gravity-button" id="gravity-button" type="button" aria-label="Change gravity direction. Current direction: down">GRAVITY ↓</button>
       <div class="mobile-controls" aria-label="Touch controls">
         <button type="button" class="move-button" data-direction="up" aria-label="Move up">↑</button>
         <button type="button" class="move-button" data-direction="left" aria-label="Move left">←</button>

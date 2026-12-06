@@ -132,7 +132,7 @@ h1 span { color: #b8a6ff; }
 
 #play-button span { margin-left: 16px; }
 #play-button:hover { background: #c9bcff; transform: translateY(-2px); }
-#play-button:focus-visible, .move-button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+#play-button:focus-visible, .move-button:focus-visible, .gravity-button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 
 .control-hint { display: flex; align-items: center; gap: 6px; margin-top: 20px; color: #9da1b7; font-size: 10px; }
 .keycap { min-width: 19px; padding: 4px 5px; border: 1px solid rgba(208, 211, 240, 0.2); border-radius: 3px; text-align: center; color: #e6e4f2; }
@@ -155,6 +155,24 @@ h1 span { color: #b8a6ff; }
 .color-swatch { width: 9px; height: 9px; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 2px; }
 .live-score { position: absolute; z-index: 1; top: 21px; right: 24px; color: #aeb2c7; }
 .live-score span { margin-left: 8px; color: white; }
+.gravity-button {
+  position: absolute;
+  z-index: 1;
+  top: 47px;
+  right: 22px;
+  padding: 7px 9px;
+  border: 1px solid rgba(185, 198, 255, 0.3);
+  border-radius: 4px;
+  background: rgba(18, 25, 55, 0.82);
+  color: #dce5ff;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.09em;
+  touch-action: manipulation;
+}
+
+.gravity-button:hover { border-color: rgba(185, 198, 255, 0.7); }
 .game-footer { height: 34px; font-size: 9px; }
 .footer-star { color: #b7a4ff; margin-left: 5px; }
 
@@ -204,6 +222,7 @@ h1 span { color: #b8a6ff; }
   .live-score { top: 15px; right: 16px; font-size: 9px; }
   .color-status { top: 15px; left: 13px; gap: 9px; font-size: 8px; }
   .color-readout { gap: 4px; }
+  .gravity-button { top: 40px; right: 13px; }
   .mobile-controls { display: grid; }
   .game-footer { font-size: 8px; }
 }
