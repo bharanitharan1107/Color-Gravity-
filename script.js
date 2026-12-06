@@ -42,6 +42,10 @@ const meteors = [];
 let stars = [];
 let walls = [];
 let platforms = [];
+let movingPlatforms = [];
+let barriers = [];
+let spikeHazards = [];
+let rotatingObstacles = [];
 let coloredObjects = [];
 let colorPickups = [];
 let starPickups = [];
@@ -200,6 +204,90 @@ function buildWorldGeometry() {
     height: platformHeight
   }));
 
+  movingPlatforms = [
+    {
+      baseX: width * 0.32,
+      baseY: height * 0.39,
+      width: Math.min(width * 0.19, 165),
+      height: platformHeight,
+      axis: 'x',
+      range: width * 0.1,
+      speed: 0.8,
+      phase: 0,
+      color: '#91a4ff'
+    },
+    {
+      baseX: width * 0.17,
+      baseY: height * 0.6,
+      width: Math.min(width * 0.16, 140),
+      height: platformHeight,
+      axis: 'y',
+      range: height * 0.055,
+      speed: 0.65,
+      phase: 1.1,
+      color: '#70e8df'
+    }
+  ].map((platform) => ({
+    ...platform,
+    x: platform.baseX + (platform.axis === 'x' ? Math.sin(platform.phase) * platform.range : 0),
+    y: platform.baseY + (platform.axis === 'y' ? Math.sin(platform.phase) * platform.range : 0)
+  }));
+
+  barriers = [
+    {
+      x: width * 0.62,
+      y: height * 0.24,
+      width: Math.max(7, width * 0.014),
+      height: height * 0.15,
+      color: '#62e4f4'
+    },
+    {
+      x: width * 0.38,
+      y: height * 0.68,
+      width: width * 0.16,
+      height: Math.max(7, height * 0.015),
+      color: '#b28cff'
+    }
+  ];
+
+  function makeSpikePatch(platform, startRatio) {
+    const spikeWidth = Math.max(8, Math.min(13, platform.width * 0.065));
+    const spikeHeight = Math.max(9, platform.height * 0.9);
+    return Array.from({ length: 4 }, (_, index) => ({
+      x: platform.x + platform.width * startRatio + index * spikeWidth,
+      y: platform.y - spikeHeight,
+      width: spikeWidth,
+      height: spikeHeight
+    }));
+  }
+  spikeHazards = [
+    ...makeSpikePatch(platforms[0], 0.56),
+    ...makeSpikePatch(platforms[2], 0.56)
+  ];
+
+  rotatingObstacles = [
+    {
+      x: width * 0.52,
+      y: height * 0.3,
+      length: width * 0.14,
+      thickness: Math.max(6, width * 0.012),
+      speed: 1.05,
+      phase: 0.35,
+      color: '#ed74fa',
+      angle: 0.35
+    },
+    {
+      x: width * 0.56,
+      y: height * 0.52,
+      length: width * 0.12,
+      thickness: Math.max(6, width * 0.012),
+      speed: -0.78,
+      phase: 1.4,
+      color: '#ff7b99',
+      angle: 1.4
+    }
+  ];
+
   coloredObjects = platforms.map((platform) => {
     const propX = platform.x + platform.width * (platform.prop === 'console' ? 0.72 : 0.22);
     if (platform.prop === 'crystal') {
@@ -242,7 +330,7 @@ function buildWorldGeometry() {
     respawnTimer: 0
   }));
 
-  solidObstacles = [...walls, ...platforms, ...coloredObjects];
+  solidObstacles = [...walls, ...platforms, ...movingPlatforms, ...barriers, ...coloredObjects];
 }
 
 function constrainPlayer() {
@@ -257,6 +345,39 @@ function constrainPlayer() {
   player.y = Math.max(minY, Math.min(maxY, player.y));
   if (player.x === minX || player.x === maxX) player.vx = 0;
   if (player.y === minY || player.y === maxY) player.vy = 0;
+}
+
+function playerSupportedOnPlatform(platform, x, y) {
+  const halfSize = player.size / 2;
+  const overlapsX = player.x + halfSize > x && player.x - halfSize < x + platform.width;
+  const overlapsY = player.y + halfSize > y && player.y - halfSize < y + platform.height;
+  const gravity = gravityVectors[gravityDirection];
+
+  if (gravity.y > 0) return overlapsX && Math.abs(player.y + halfSize - y) <= 5;
+  if (gravity.y < 0) return overlapsX && Math.abs(player.y - halfSize - (y + platform.height)) <= 5;
+  if (gravity.x > 0) return overlapsY && Math.abs(player.x + halfSize - x) <= 5;
+  return overlapsY && Math.abs(player.x - halfSize - (x + platform.width)) <= 5;
+}
+
+function updateMovingPlatforms() {
+  for (const platform of movingPlatforms) {
+    const oldX = platform.x;
+    const oldY = platform.y;
+    const movement = Math.sin(elapsed * platform.speed + platform.phase) * platform.range;
+    platform.x = platform.baseX + (platform.axis === 'x' ? movement : 0);
+    platform.y = platform.baseY + (platform.axis === 'y' ? movement : 0);
+
+    if (player && playerSupportedOnPlatform(platform, oldX, oldY)) {
+      player.x += platform.x - oldX;
+      player.y += platform.y - oldY;
+    }
+  }
+}
+
+function updateRotatingObstacles() {
+  for (const obstacle of rotatingObstacles) {
+    obstacle.angle = obstacle.phase + elapsed * obstacle.speed;
+  }
 }
 
 function movePlayerAxis(axis, distance) {
@@ -288,6 +409,48 @@ function movePlayerAxis(axis, distance) {
   }
 }
 
+function playerOverlapsRect(rect) {
+  const halfSize = player.size / 2;
+  return player.x - halfSize < rect.x + rect.width
+    && player.x + halfSize > rect.x
+    && player.y - halfSize < rect.y + rect.height
+    && player.y + halfSize > rect.y;
+}
+
+function playerHitsRotatingObstacle(obstacle) {
+  const halfLength = obstacle.length / 2;
+  const directionX = Math.cos(obstacle.angle) * halfLength;
+  const directionY = Math.sin(obstacle.angle) * halfLength;
+  const startX = obstacle.x - directionX;
+  const startY = obstacle.y - directionY;
+  const endX = obstacle.x + directionX;
+  const endY = obstacle.y + directionY;
+  const segmentX = endX - startX;
+  const segmentY = endY - startY;
+  const segmentLengthSquared = segmentX * segmentX + segmentY * segmentY;
+  const projection = Math.max(0, Math.min(1,
+    ((player.x - startX) * segmentX + (player.y - startY) * segmentY) / segmentLengthSquared
+  ));
+  const closestX = startX + projection * segmentX;
+  const closestY = startY + projection * segmentY;
+  const dx = player.x - closestX;
+  const dy = player.y - closestY;
+  const hitRadius = player.size * Math.SQRT1_2 + obstacle.thickness / 2;
+  return dx * dx + dy * dy <= hitRadius * hitRadius;
+}
+
+function checkHazardCollisions() {
+  if (spikeHazards.some((spike) => playerOverlapsRect(spike))) {
+    endGame();
+    return true;
+  }
+  if (rotatingObstacles.some(playerHitsRotatingObstacle)) {
+    endGame();
+    return true;
+  }
+  return false;
+}
+
 function startGame() {
   state = 'playing';
   score = 0;
@@ -295,6 +458,13 @@ function startGame() {
   collectedObjectCount = 0;
   level = 1;
   elapsed = 0;
+  movingPlatforms.forEach((platform) => {
+    platform.x = platform.baseX + (platform.axis === 'x' ? Math.sin(platform.phase) * platform.range : 0);
+    platform.y = platform.baseY + (platform.axis === 'y' ? Math.sin(platform.phase) * platform.range : 0);
+  });
+  rotatingObstacles.forEach((obstacle) => {
+    obstacle.angle = obstacle.phase;
+  });
   spawnTimer = 0.35;
   meteors.length = 0;
   keys.clear();
@@ -346,8 +516,8 @@ function endGame() {
     saveBestScore();
   }
   screenEyebrow.textContent = 'NICE RUN, PILOT';
-  screenTitle.innerHTML = 'You lasted<br><span>' + score + ' seconds.</span>';
-  screenCopy.textContent = 'The meteor shower got you. Ready to take another orbit?';
+  screenTitle.innerHTML = 'You lasted<br><span>' + Math.floor(elapsed) + ' seconds.</span>';
+  screenCopy.textContent = 'A hazard got you. Ready to take another orbit?';
   playButton.innerHTML = 'PLAY AGAIN <span aria-hidden="true">→</span>';
   screen.classList.remove('is-hidden');
 }
@@ -458,6 +628,93 @@ function drawArcadeArena(time) {
     ctx.fillRect(platform.x + 5, platform.y + 5, platform.width - 10, 1);
     ctx.fillStyle = 'rgba(9, 15, 41, 0.8)';
     ctx.fillRect(platform.x + 8, platform.y + platform.height - 3, platform.width - 16, 3);
+  }
+
+  for (const platform of movingPlatforms) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(177, 191, 255, 0.2)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (platform.axis === 'x') {
+      const centerY = platform.baseY + platform.height / 2;
+      ctx.moveTo(platform.baseX - platform.range, centerY);
+      ctx.lineTo(platform.baseX + platform.range + platform.width, centerY);
+    } else {
+      const centerX = platform.baseX + platform.width / 2;
+      ctx.moveTo(centerX, platform.baseY - platform.range);
+      ctx.lineTo(centerX, platform.baseY + platform.range + platform.height);
+    }
+    ctx.stroke();
+    ctx.shadowColor = platform.color;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = 'rgba(24, 34, 74, 0.98)';
+    ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = platform.color;
+    ctx.fillRect(platform.x, platform.y, platform.width, 3);
+    ctx.fillStyle = 'rgba(235, 241, 255, 0.55)';
+    ctx.fillRect(platform.x + 7, platform.y + platform.height - 3, platform.width - 14, 1);
+    ctx.restore();
+  }
+
+  for (const barrier of barriers) {
+    ctx.save();
+    ctx.shadowColor = barrier.color;
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = 'rgba(65, 103, 163, 0.35)';
+    ctx.fillRect(barrier.x, barrier.y, barrier.width, barrier.height);
+    ctx.fillStyle = barrier.color;
+    if (barrier.width < barrier.height) {
+      ctx.fillRect(barrier.x + barrier.width * 0.35, barrier.y, barrier.width * 0.3, barrier.height);
+    } else {
+      ctx.fillRect(barrier.x, barrier.y + barrier.height * 0.35, barrier.width, barrier.height * 0.3);
+    }
+    ctx.restore();
+  }
+
+  for (const spike of spikeHazards) {
+    ctx.save();
+    ctx.shadowColor = '#ff627d';
+    ctx.shadowBlur = 9;
+    ctx.fillStyle = '#ff647c';
+    ctx.beginPath();
+    ctx.moveTo(spike.x, spike.y + spike.height);
+    ctx.lineTo(spike.x + spike.width / 2, spike.y);
+    ctx.lineTo(spike.x + spike.width, spike.y + spike.height);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#ffd8df';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  for (const obstacle of rotatingObstacles) {
+    const halfLength = obstacle.length / 2;
+    const dx = Math.cos(obstacle.angle) * halfLength;
+    const dy = Math.sin(obstacle.angle) * halfLength;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.shadowColor = obstacle.color;
+    ctx.shadowBlur = 16;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.lineWidth = obstacle.thickness + 5;
+    ctx.beginPath();
+    ctx.moveTo(obstacle.x - dx, obstacle.y - dy);
+    ctx.lineTo(obstacle.x + dx, obstacle.y + dy);
+    ctx.stroke();
+    ctx.strokeStyle = obstacle.color;
+    ctx.lineWidth = obstacle.thickness;
+    ctx.beginPath();
+    ctx.moveTo(obstacle.x - dx, obstacle.y - dy);
+    ctx.lineTo(obstacle.x + dx, obstacle.y + dy);
+    ctx.stroke();
+    ctx.fillStyle = '#fff1ff';
+    ctx.beginPath();
+    ctx.arc(obstacle.x, obstacle.y, obstacle.thickness * 0.62, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   for (const object of coloredObjects) {
@@ -872,6 +1129,9 @@ function update(delta) {
     currentLevelLabel.textContent = level;
   }
 
+  updateMovingPlatforms();
+  updateRotatingObstacles();
+
   let inputX = Number(keys.has('ArrowRight') || keys.has('d') || keys.has('D') || touchDirections.has('right'))
     - Number(keys.has('ArrowLeft') || keys.has('a') || keys.has('A') || touchDirections.has('left'));
   let inputY = Number(keys.has('ArrowDown') || keys.has('s') || keys.has('S') || touchDirections.has('down'))
@@ -905,6 +1165,7 @@ function update(delta) {
   movePlayerAxis('y', player.vy * delta);
   constrainPlayer();
   updatePlayerAnimation(inputX, inputY, delta);
+  if (checkHazardCollisions()) return;
   updateColorPickups(delta);
   updateStarPickups(delta);
 
