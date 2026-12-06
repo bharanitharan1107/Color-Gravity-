@@ -24,7 +24,7 @@ let lastFrame = 0;
 let pointerHeld = false;
 let pointerX = null;
 let pointerY = null;
-let buttonDirection = 0;
+const touchDirections = new Set();
 
 bestLabel.textContent = bestScore;
 
@@ -84,6 +84,11 @@ function startGame() {
   elapsed = 0;
   spawnTimer = 0.35;
   meteors.length = 0;
+  keys.clear();
+  touchDirections.clear();
+  pointerHeld = false;
+  pointerX = null;
+  pointerY = null;
   player = {
     x: width / 2,
     y: height - Math.max(65, height * 0.15),
@@ -332,10 +337,10 @@ function update(delta) {
   score = Math.floor(elapsed);
   scoreLabel.textContent = score;
 
-  let inputX = Number(keys.has('ArrowRight') || keys.has('d') || keys.has('D') || buttonDirection > 0)
-    - Number(keys.has('ArrowLeft') || keys.has('a') || keys.has('A') || buttonDirection < 0);
-  let inputY = Number(keys.has('ArrowDown') || keys.has('s') || keys.has('S'))
-    - Number(keys.has('ArrowUp') || keys.has('w') || keys.has('W'));
+  let inputX = Number(keys.has('ArrowRight') || keys.has('d') || keys.has('D') || touchDirections.has('right'))
+    - Number(keys.has('ArrowLeft') || keys.has('a') || keys.has('A') || touchDirections.has('left'));
+  let inputY = Number(keys.has('ArrowDown') || keys.has('s') || keys.has('S') || touchDirections.has('down'))
+    - Number(keys.has('ArrowUp') || keys.has('w') || keys.has('W') || touchDirections.has('up'));
 
   if (pointerHeld && pointerX !== null && pointerY !== null) {
     const dx = pointerX - player.x;
@@ -415,7 +420,7 @@ window.addEventListener('blur', () => {
   pointerHeld = false;
   pointerX = null;
   pointerY = null;
-  buttonDirection = 0;
+  touchDirections.clear();
 });
 
 canvas.addEventListener('pointerdown', (event) => {
@@ -445,10 +450,10 @@ canvas.addEventListener('pointercancel', () => {
 document.querySelectorAll('.move-button').forEach((button) => {
   button.addEventListener('pointerdown', (event) => {
     event.preventDefault();
-    buttonDirection = Number(button.dataset.direction);
+    touchDirections.add(button.dataset.direction);
     button.setPointerCapture(event.pointerId);
   });
-  const release = () => { buttonDirection = 0; };
+  const release = () => { touchDirections.delete(button.dataset.direction); };
   button.addEventListener('pointerup', release);
   button.addEventListener('pointercancel', release);
   button.addEventListener('lostpointercapture', release);
