@@ -14,6 +14,8 @@ const targetColorLabel = document.querySelector('#target-color-label');
 const targetColorSwatch = document.querySelector('#target-color-swatch');
 const gravityButton = document.querySelector('#gravity-button');
 const gravityHint = document.querySelector('#gravity-hint');
+const collectedObjectsLabel = document.querySelector('#collected-objects');
+const currentLevelLabel = document.querySelector('#current-level');
 
 const colorPalette = {
   red: { label: 'RED', fill: '#ff5d73', glow: '#ff4968', outline: '#ffe0e5' },
@@ -31,6 +33,7 @@ const gravityVectors = {
 };
 const gravityKeyDirections = { '1': 'up', '2': 'down', '3': 'left', '4': 'right' };
 const gravityStrength = 720;
+const levelDuration = 15;
 
 const keys = new Set();
 const meteors = [];
@@ -46,6 +49,8 @@ let pixelRatio = 1;
 let player;
 let state = 'ready';
 let score = 0;
+let collectedObjectCount = 0;
+let level = 1;
 let bestScore = readBestScore();
 let elapsed = 0;
 let spawnTimer = 0;
@@ -114,7 +119,7 @@ function setGravityDirection(direction) {
 
 function updateGravityButton() {
   const vector = gravityVectors[gravityDirection];
-  gravityButton.textContent = 'GRAVITY ' + vector.arrow;
+  gravityButton.textContent = 'GRAVITY ' + vector.arrow + ' ' + gravityDirection.toUpperCase();
   const matched = isColorMatched();
   gravityButton.disabled = !matched;
   gravityHint.textContent = matched ? 'MATCH! GRAVITY ACTIVE' : 'MATCH TARGET TO UNLOCK';
@@ -266,6 +271,8 @@ function movePlayerAxis(axis, distance) {
 function startGame() {
   state = 'playing';
   score = 0;
+  collectedObjectCount = 0;
+  level = 1;
   elapsed = 0;
   spawnTimer = 0.35;
   meteors.length = 0;
@@ -299,7 +306,9 @@ function startGame() {
   };
   updateColorDisplay();
   constrainPlayer();
-  scoreLabel.textContent = '0';
+  scoreLabel.textContent = score;
+  collectedObjectsLabel.textContent = collectedObjectCount;
+  currentLevelLabel.textContent = level;
   screen.classList.add('is-hidden');
 }
 
@@ -607,6 +616,8 @@ function updateColorPickups(delta) {
       setActiveColor(pickup.color);
       pickup.collected = true;
       pickup.respawnTimer = 3;
+      collectedObjectCount++;
+      collectedObjectsLabel.textContent = collectedObjectCount;
     }
   }
 }
@@ -689,8 +700,16 @@ function update(delta) {
   if (state !== 'playing') return;
 
   elapsed += delta;
-  score = Math.floor(elapsed);
-  scoreLabel.textContent = score;
+  const updatedScore = Math.floor(elapsed);
+  if (updatedScore !== score) {
+    score = updatedScore;
+    scoreLabel.textContent = score;
+  }
+  const updatedLevel = Math.floor(elapsed / levelDuration) + 1;
+  if (updatedLevel !== level) {
+    level = updatedLevel;
+    currentLevelLabel.textContent = level;
+  }
 
   let inputX = Number(keys.has('ArrowRight') || keys.has('d') || keys.has('D') || touchDirections.has('right'))
     - Number(keys.has('ArrowLeft') || keys.has('a') || keys.has('A') || touchDirections.has('left'));

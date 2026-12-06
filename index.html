@@ -28,16 +28,22 @@
           <div class="control-hint"><span class="keycap">↑</span><span class="keycap">←</span><span class="keycap">↓</span><span class="keycap">→</span> or <span class="keycap">W</span><span class="keycap">A</span><span class="keycap">S</span><span class="keycap">D</span> to move <span class="hint-divider">·</span> drag on touch</div>
         </div>
       </div>
-      <div class="color-status" aria-label="Player and target colors">
-        <button class="color-readout color-picker" id="active-color-button" type="button" aria-label="Change player color">
-          <span class="color-readout-label">YOU</span><span class="color-swatch" id="active-color-swatch"></span><span id="active-color-label">BLUE</span>
-        </button>
-        <div class="color-readout"><span class="color-readout-label">TARGET</span><span class="color-swatch" id="target-color-swatch"></span><span id="target-color-label">RED</span></div>
-      </div>
-      <div class="live-score" aria-live="polite">SCORE <span id="score">0</span></div>
-      <div class="gravity-control-group">
-        <button class="gravity-button" id="gravity-button" type="button" aria-label="Change gravity direction. Current direction: down">GRAVITY ↓</button>
-        <span class="gravity-hint" id="gravity-hint" aria-live="polite"></span>
+      <div class="game-hud" aria-label="Game status">
+        <div class="color-status" aria-label="Player and target colors">
+          <button class="color-readout color-picker" id="active-color-button" type="button" aria-label="Change player color">
+            <span class="color-readout-label">YOU</span><span class="color-swatch" id="active-color-swatch"></span><span id="active-color-label">BLUE</span>
+          </button>
+          <div class="color-readout"><span class="color-readout-label">TARGET</span><span class="color-swatch" id="target-color-swatch"></span><span id="target-color-label">RED</span></div>
+        </div>
+        <div class="hud-metrics" aria-label="Run statistics">
+          <div class="hud-metric"><span class="hud-metric-label">SCORE</span><strong class="hud-metric-value" id="score" aria-live="polite">0</strong></div>
+          <div class="hud-metric" aria-label="Collected objects"><span class="hud-metric-label">COLLECTED</span><strong class="hud-metric-value" id="collected-objects">0</strong></div>
+          <div class="hud-metric" aria-label="Current level"><span class="hud-metric-label">LEVEL</span><strong class="hud-metric-value" id="current-level" title="One level per 15 seconds survived">1</strong></div>
+        </div>
+        <div class="gravity-control-group">
+          <button class="gravity-button" id="gravity-button" type="button" aria-label="Change gravity direction. Current direction: down">GRAVITY ↓ DOWN</button>
+          <span class="gravity-hint" id="gravity-hint" aria-live="polite"></span>
+        </div>
       </div>
       <div class="mobile-controls" aria-label="Touch controls">
         <button type="button" class="move-button" data-direction="up" aria-label="Move up">↑</button>
