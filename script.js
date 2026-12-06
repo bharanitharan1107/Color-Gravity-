@@ -9,9 +9,11 @@ const screenTitle = document.querySelector('#screen-title');
 const screenCopy = document.querySelector('#screen-copy');
 const activeColorLabel = document.querySelector('#active-color-label');
 const activeColorSwatch = document.querySelector('#active-color-swatch');
+const activeColorButton = document.querySelector('#active-color-button');
 const targetColorLabel = document.querySelector('#target-color-label');
 const targetColorSwatch = document.querySelector('#target-color-swatch');
 const gravityButton = document.querySelector('#gravity-button');
+const gravityHint = document.querySelector('#gravity-hint');
 
 const colorPalette = {
   red: { label: 'RED', fill: '#ff5d73', glow: '#ff4968', outline: '#ffe0e5' },
@@ -55,7 +57,6 @@ let gravityY = gravityStrength;
 
 bestLabel.textContent = bestScore;
 updateColorDisplay();
-updateGravityButton();
 
 function pickColor() {
   return colorNames[Math.floor(Math.random() * colorNames.length)];
@@ -68,11 +69,28 @@ function updateColorDisplay() {
   activeColorSwatch.style.backgroundColor = active.fill;
   targetColorLabel.textContent = target.label;
   targetColorSwatch.style.backgroundColor = target.fill;
+  updateGravityButton();
+}
+
+function isColorMatched() {
+  return (player ? player.color : activeColor) === targetColor;
+}
+
+function setActiveColor(color) {
+  if (!colorPalette[color]) return;
+  activeColor = color;
+  if (player) player.color = color;
+  updateColorDisplay();
+}
+
+function cycleActiveColor() {
+  const nextIndex = (colorNames.indexOf(activeColor) + 1) % colorNames.length;
+  setActiveColor(colorNames[nextIndex]);
 }
 
 function setGravityDirection(direction) {
   const vector = gravityVectors[direction];
-  if (!vector) return;
+  if (!vector || !isColorMatched()) return;
   gravityDirection = direction;
   gravityX = vector.x * gravityStrength;
   gravityY = vector.y * gravityStrength;
@@ -82,7 +100,13 @@ function setGravityDirection(direction) {
 function updateGravityButton() {
   const vector = gravityVectors[gravityDirection];
   gravityButton.textContent = 'GRAVITY ' + vector.arrow;
-  gravityButton.setAttribute('aria-label', 'Change gravity direction. Current direction: ' + gravityDirection);
+  const matched = isColorMatched();
+  gravityButton.disabled = !matched;
+  gravityHint.textContent = matched ? 'MATCH! GRAVITY READY' : 'MATCH TARGET TO UNLOCK';
+  gravityButton.setAttribute(
+    'aria-label',
+    matched ? 'Change gravity direction. Current direction: ' + gravityDirection : 'Gravity locked. Match the target color to change direction.'
+  );
 }
 
 function cycleGravityDirection() {
@@ -477,11 +501,13 @@ function gameLoop(time) {
 }
 
 playButton.addEventListener('click', startGame);
+activeColorButton.addEventListener('click', cycleActiveColor);
 gravityButton.addEventListener('click', cycleGravityDirection);
 window.addEventListener('resize', resizeCanvas);
 window.addEventListener('keydown', (event) => {
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) event.preventDefault();
   if (gravityKeyDirections[event.key]) setGravityDirection(gravityKeyDirections[event.key]);
+  if (event.key.toLowerCase() === 'c') cycleActiveColor();
   keys.add(event.key);
   if ((event.key === ' ' || event.key === 'Enter') && state !== 'playing') startGame();
 });
