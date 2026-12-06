@@ -39,7 +39,8 @@ const starPoints = 50;
 const musicSequence = [261.63, 329.63, 392, 329.63, 293.66, 349.23, 440, 349.23];
 const levelTargetSequences = {
   1: ['blue', 'green', 'yellow'],
-  2: ['blue', 'yellow', 'red', 'green', 'blue', 'red']
+  2: ['blue', 'yellow', 'red', 'green', 'blue', 'red'],
+  3: ['green', 'yellow', 'blue', 'red', 'green', 'blue', 'yellow', 'red']
 };
 let levelTargetSequence = levelTargetSequences[1];
 
@@ -382,7 +383,9 @@ function resizeCanvas() {
 function buildWorldGeometry() {
   const wallWidth = Math.max(13, width * 0.045);
   const floorY = height * 0.92;
-  const platformWidth = level === 2 ? Math.min(width * 0.13, 135) : Math.min(width * 0.24, 190);
+  const platformWidth = level === 3
+    ? Math.min(width * 0.105, 110)
+    : level === 2 ? Math.min(width * 0.13, 135) : Math.min(width * 0.24, 190);
   const platformHeight = Math.max(11, height * 0.03);
 
   walls = [
@@ -392,21 +395,32 @@ function buildWorldGeometry() {
     { x: 0, y: floorY, width, height: height - floorY }
   ];
 
-  const platformLayout = level === 2
+  const platformLayout = level === 3
     ? [
+      { x: 0.07, y: 0.78, color: '#58e6d4' },
+      { x: 0.23, y: 0.65, color: '#91a4ff' },
+      { x: 0.39, y: 0.52, color: '#70e8df' },
+      { x: 0.55, y: 0.39, color: '#f5bc68' },
+      { x: 0.7, y: 0.28, color: '#b28cff' },
+      { x: 0.83, y: 0.44, color: '#58e6d4' },
+      { x: 0.67, y: 0.59, color: '#ff86ae' },
+      { x: 0.82, y: 0.73, color: '#ffd45c' }
+    ].map((platform) => ({ ...platform, x: width * platform.x, y: height * platform.y }))
+    : level === 2
+      ? [
       { x: 0.07, y: 0.78, color: '#58e6d4' },
       { x: 0.23, y: 0.68, color: '#91a4ff' },
       { x: 0.39, y: 0.58, color: '#70e8df' },
       { x: 0.55, y: 0.48, color: '#f5bc68' },
       { x: 0.71, y: 0.38, color: '#b28cff' },
       { x: 0.83, y: 0.3, color: '#58e6d4' }
-    ].map((platform) => ({ ...platform, x: width * platform.x, y: height * platform.y }))
-    : [
+      ].map((platform) => ({ ...platform, x: width * platform.x, y: height * platform.y }))
+      : [
       { x: width * 0.17, y: height * 0.75, color: '#58e6d4' },
       { x: width * 0.37, y: height * 0.59, color: '#91a4ff' },
       { x: width * 0.57, y: height * 0.43, color: '#70e8df' },
       { x: width * 0.77, y: height * 0.32, color: '#f5bc68' }
-    ];
+      ];
   platforms = platformLayout.map((platform) => ({
     ...platform,
     x: Math.max(wallWidth + 4, Math.min(platform.x, width - wallWidth - platformWidth - 4)),
@@ -414,7 +428,52 @@ function buildWorldGeometry() {
     height: platformHeight
   }));
 
-  movingPlatforms = level === 2 ? [
+  const movingPlatformLayout = level === 3 ? [
+    {
+      baseX: width * 0.16,
+      baseY: height * 0.72,
+      width: Math.min(width * 0.085, 88),
+      height: platformHeight,
+      axis: 'x',
+      range: width * 0.035,
+      speed: 1.3,
+      phase: 0.5,
+      color: '#70e8df'
+    },
+    {
+      baseX: width * 0.34,
+      baseY: height * 0.57,
+      width: Math.min(width * 0.085, 88),
+      height: platformHeight,
+      axis: 'y',
+      range: height * 0.04,
+      speed: 1.1,
+      phase: 1.1,
+      color: '#91a4ff'
+    },
+    {
+      baseX: width * 0.57,
+      baseY: height * 0.35,
+      width: Math.min(width * 0.085, 88),
+      height: platformHeight,
+      axis: 'x',
+      range: width * 0.035,
+      speed: 1.25,
+      phase: 1.8,
+      color: '#f5bc68'
+    },
+    {
+      baseX: width * 0.75,
+      baseY: height * 0.61,
+      width: Math.min(width * 0.085, 88),
+      height: platformHeight,
+      axis: 'y',
+      range: height * 0.045,
+      speed: 1.05,
+      phase: 2.4,
+      color: '#ff86ae'
+    }
+  ] : level === 2 ? [
     {
       baseX: width * 0.15,
       baseY: height * 0.73,
@@ -448,13 +507,37 @@ function buildWorldGeometry() {
       phase: 2,
       color: '#f5bc68'
     }
-  ].map((platform) => ({
+  ] : [];
+  movingPlatforms = movingPlatformLayout.map((platform) => ({
     ...platform,
     x: platform.baseX + (platform.axis === 'x' ? Math.sin(platform.phase) * platform.range : 0),
     y: platform.baseY + (platform.axis === 'y' ? Math.sin(platform.phase) * platform.range : 0)
-  })) : [];
+  }));
   barriers = [];
-  movingBarriers = level === 2 ? [
+  const movingBarrierLayout = level === 3 ? [
+    {
+      baseX: width * 0.35,
+      baseY: height * 0.45,
+      width: Math.max(7, width * 0.014),
+      height: height * 0.08,
+      axis: 'y',
+      range: height * 0.03,
+      speed: 1.4,
+      phase: 0.7,
+      color: '#ff7b99'
+    },
+    {
+      baseX: width * 0.48,
+      baseY: height * 0.22,
+      width: width * 0.1,
+      height: Math.max(7, height * 0.015),
+      axis: 'x',
+      range: width * 0.035,
+      speed: 1.1,
+      phase: 2,
+      color: '#ed74fa'
+    }
+  ] : level === 2 ? [
     {
       baseX: width * 0.34,
       baseY: height * 0.48,
@@ -477,13 +560,45 @@ function buildWorldGeometry() {
       phase: 1.5,
       color: '#ed74fa'
     }
-  ].map((barrier) => ({
+  ] : [];
+  movingBarriers = movingBarrierLayout.map((barrier) => ({
     ...barrier,
     x: barrier.baseX + (barrier.axis === 'x' ? Math.sin(barrier.phase) * barrier.range : 0),
     y: barrier.baseY + (barrier.axis === 'y' ? Math.sin(barrier.phase) * barrier.range : 0)
-  })) : [];
+  }));
   spikeHazards = [];
-  rotatingObstacles = level === 2 ? [
+  rotatingObstacles = level === 3 ? [
+    {
+      x: width * 0.3,
+      y: height * 0.47,
+      length: width * 0.1,
+      thickness: Math.max(6, width * 0.012),
+      speed: 1.25,
+      phase: 0.35,
+      color: '#ed74fa',
+      angle: 0.35
+    },
+    {
+      x: width * 0.48,
+      y: height * 0.27,
+      length: width * 0.09,
+      thickness: Math.max(6, width * 0.012),
+      speed: -1.05,
+      phase: 1.4,
+      color: '#ff7b99',
+      angle: 1.4
+    },
+    {
+      x: width * 0.56,
+      y: height * 0.67,
+      length: width * 0.1,
+      thickness: Math.max(6, width * 0.012),
+      speed: 0.9,
+      phase: 2.1,
+      color: '#b28cff',
+      angle: 2.1
+    }
+  ] : level === 2 ? [
     {
       x: width * 0.32,
       y: height * 0.54,
@@ -547,10 +662,10 @@ function buildWorldGeometry() {
   const finishHeight = Math.max(42, height * 0.12);
   const lastPlatform = platforms[platforms.length - 1];
   finishPoint = {
-    x: level === 2
-      ? Math.min(width - wallWidth - finishWidth - 2, lastPlatform.x + lastPlatform.width * 0.55)
+    x: level > 1
+      ? Math.min(width * 0.88, width - wallWidth - finishWidth - 2)
       : width * 0.845,
-    y: lastPlatform.y - finishHeight,
+    y: level > 1 ? floorY - finishHeight : lastPlatform.y - finishHeight,
     width: finishWidth,
     height: finishHeight
   };
@@ -764,18 +879,18 @@ function completeLevel() {
   }
   playLevelCompleteSound();
   screenEyebrow.textContent = 'LEVEL ' + level + ' COMPLETE';
-  screenTitle.innerHTML = level === 1 ? 'One more<br><span>orbit awaits.</span>' : 'Campaign<br><span>complete!</span>';
+  screenTitle.innerHTML = level < 3 ? 'One more<br><span>orbit awaits.</span>' : 'Campaign<br><span>complete!</span>';
   screenCopy.textContent = 'Score: ' + score + ' · Collectibles: ' + collectedObjectCount + '.'
-    + (level === 1 ? ' Level 2 is unlocked.' : ' You completed both levels.');
-  playButton.innerHTML = level === 1
-    ? 'START LEVEL 2 <span aria-hidden="true">→</span>'
-    : 'REPLAY LEVEL 2 <span aria-hidden="true">→</span>';
+    + (level < 3 ? ' Level ' + (level + 1) + ' is unlocked.' : ' You completed all three levels.');
+  playButton.innerHTML = level < 3
+    ? 'START LEVEL ' + (level + 1) + ' <span aria-hidden="true">→</span>'
+    : 'REPLAY LEVEL 3 <span aria-hidden="true">→</span>';
   screen.classList.add('is-complete');
   screen.classList.remove('is-hidden');
 }
 
 function playSelectedLevel() {
-  startGame(state === 'complete' && level === 1 ? 2 : level);
+  startGame(state === 'complete' && level < 3 ? level + 1 : level);
 }
 
 function drawBackground(time) {
