@@ -34,6 +34,8 @@ const gravityVectors = {
 const gravityKeyDirections = { '1': 'up', '2': 'down', '3': 'left', '4': 'right' };
 const gravityStrength = 720;
 const levelDuration = 15;
+const colorCrystalPoints = 25;
+const starPoints = 50;
 
 const keys = new Set();
 const meteors = [];
@@ -42,6 +44,8 @@ let walls = [];
 let platforms = [];
 let coloredObjects = [];
 let colorPickups = [];
+let starPickups = [];
+let collectionEffects = [];
 let solidObstacles = [];
 let width = 0;
 let height = 0;
@@ -49,6 +53,7 @@ let pixelRatio = 1;
 let player;
 let state = 'ready';
 let score = 0;
+let scoreBonus = 0;
 let collectedObjectCount = 0;
 let level = 1;
 let bestScore = readBestScore();
@@ -222,6 +227,21 @@ function buildWorldGeometry() {
     respawnTimer: 0
   }));
 
+  const starRadius = Math.max(10, Math.min(14, width * 0.024));
+  const starPositions = [
+    { x: 0.74, y: 0.23 },
+    { x: 0.24, y: 0.48 },
+    { x: 0.76, y: 0.67 }
+  ];
+  starPickups = starPositions.map((position, index) => ({
+    x: Math.max(width * 0.045 + starRadius + 5, Math.min(width * position.x, width * 0.955 - starRadius - 5)),
+    y: Math.max(height * 0.12 + starRadius + 5, Math.min(height * position.y, height * 0.92 - starRadius - 5)),
+    radius: starRadius,
+    phase: index * 2.1,
+    collected: false,
+    respawnTimer: 0
+  }));
+
   solidObstacles = [...walls, ...platforms, ...coloredObjects];
 }
 
@@ -271,6 +291,7 @@ function movePlayerAxis(axis, distance) {
 function startGame() {
   state = 'playing';
   score = 0;
+  scoreBonus = 0;
   collectedObjectCount = 0;
   level = 1;
   elapsed = 0;
@@ -287,6 +308,11 @@ function startGame() {
     pickup.collected = false;
     pickup.respawnTimer = 0;
   });
+  starPickups.forEach((pickup) => {
+    pickup.collected = false;
+    pickup.respawnTimer = 0;
+  });
+  collectionEffects.length = 0;
   player = {
     x: width / 2,
     y: height - Math.max(65, height * 0.15),
@@ -349,6 +375,19 @@ function drawBackground(time) {
     ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
     ctx.fill();
   }
+}
+
+function drawStarPath(radius, innerRadius) {
+  ctx.beginPath();
+  for (let point = 0; point < 10; point++) {
+    const angle = -Math.PI / 2 + point * Math.PI / 5;
+    const pointRadius = point % 2 === 0 ? radius : innerRadius;
+    const x = Math.cos(angle) * pointRadius;
+    const y = Math.sin(angle) * pointRadius;
+    if (point === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
 }
 
 function drawArcadeArena(time) {
@@ -466,27 +505,72 @@ function drawArcadeArena(time) {
     }
   }
 
-  for (const pickup of colorPickups) {
+  for (let index = 0; index < colorPickups.length; index++) {
+    const pickup = colorPickups[index];
     if (pickup.collected) continue;
     const color = colorPalette[pickup.color];
-    const pulse = 0.85 + Math.sin(time * 0.004 + colorNames.indexOf(pickup.color)) * 0.15;
+    const pulse = 0.85 + Math.sin(time * 0.004 + index) * 0.15;
+    const bob = Math.sin(time * 0.003 + index) * 2;
+    const radius = pickup.radius;
     ctx.save();
+    ctx.translate(pickup.x, pickup.y + bob);
     ctx.globalAlpha = pulse;
     ctx.shadowColor = color.glow;
-    ctx.shadowBlur = 15;
+    ctx.shadowBlur = 17;
     ctx.fillStyle = color.fill;
     ctx.beginPath();
-    ctx.arc(pickup.x, pickup.y, pickup.radius, 0, Math.PI * 2);
+    ctx.moveTo(0, -radius * 1.35);
+    ctx.lineTo(radius * 0.9, -radius * 0.2);
+    ctx.lineTo(radius * 0.55, radius * 0.85);
+    ctx.lineTo(0, radius * 1.25);
+    ctx.lineTo(-radius * 0.55, radius * 0.85);
+    ctx.lineTo(-radius * 0.9, -radius * 0.2);
+    ctx.closePath();
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.strokeStyle = color.outline;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-radius * 0.45, -radius * 0.25);
+    ctx.lineTo(0, -radius * 1.05);
+    ctx.lineTo(radius * 0.1, radius * 0.88);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(radius * 0.45, -radius * 0.25);
+    ctx.lineTo(radius * 0.1, radius * 0.88);
     ctx.stroke();
     ctx.fillStyle = '#17203b';
-    ctx.font = 'bold ' + Math.max(8, pickup.radius) + 'px monospace';
+    ctx.font = 'bold ' + Math.max(8, radius * 0.8) + 'px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(color.label[0], pickup.x, pickup.y + 0.5);
+    ctx.fillText(color.label[0], 0, radius * 0.2);
+    ctx.restore();
+  }
+
+  for (const pickup of starPickups) {
+    if (pickup.collected) continue;
+    const bob = Math.sin(time * 0.003 + pickup.phase) * 3;
+    const rotation = time * 0.0012 + pickup.phase * 0.15;
+    ctx.save();
+    ctx.translate(pickup.x, pickup.y + bob);
+    ctx.rotate(rotation);
+    ctx.globalAlpha = 0.88 + Math.sin(time * 0.004 + pickup.phase) * 0.12;
+    ctx.shadowColor = '#ffd76d';
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = '#ffd76d';
+    drawStarPath(pickup.radius, pickup.radius * 0.46);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#fff2bd';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.beginPath();
+    ctx.arc(0, 0, pickup.radius * 0.16, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
   ctx.restore();
@@ -599,26 +683,102 @@ function spawnMeteor() {
   });
 }
 
-function updateColorPickups(delta) {
+function playerOverlapsPickup(pickup) {
   const halfSize = player.size / 2;
-  for (const pickup of colorPickups) {
-    if (pickup.collected) {
-      pickup.respawnTimer -= delta;
-      if (pickup.respawnTimer <= 0) pickup.collected = false;
-      continue;
-    }
+  const closestX = Math.max(player.x - halfSize, Math.min(pickup.x, player.x + halfSize));
+  const closestY = Math.max(player.y - halfSize, Math.min(pickup.y, player.y + halfSize));
+  const dx = pickup.x - closestX;
+  const dy = pickup.y - closestY;
+  return dx * dx + dy * dy <= pickup.radius * pickup.radius;
+}
 
-    const closestX = Math.max(player.x - halfSize, Math.min(pickup.x, player.x + halfSize));
-    const closestY = Math.max(player.y - halfSize, Math.min(pickup.y, player.y + halfSize));
-    const dx = pickup.x - closestX;
-    const dy = pickup.y - closestY;
-    if (dx * dx + dy * dy <= pickup.radius * pickup.radius) {
-      setActiveColor(pickup.color);
-      pickup.collected = true;
-      pickup.respawnTimer = 3;
-      collectedObjectCount++;
-      collectedObjectsLabel.textContent = collectedObjectCount;
+function updatePickupRespawn(pickup, delta) {
+  if (!pickup.collected) return false;
+  pickup.respawnTimer -= delta;
+  if (pickup.respawnTimer <= 0) pickup.collected = false;
+  return true;
+}
+
+function collectPickup(pickup, points, color) {
+  pickup.collected = true;
+  pickup.respawnTimer = 3;
+  collectedObjectCount++;
+  collectedObjectsLabel.textContent = collectedObjectCount;
+  scoreBonus += points;
+  score = Math.floor(elapsed) + scoreBonus;
+  scoreLabel.textContent = score;
+  collectionEffects.push({
+    x: pickup.x,
+    y: pickup.y,
+    radius: pickup.radius,
+    color,
+    points,
+    age: 0,
+    duration: 0.72
+  });
+}
+
+function updateColorPickups(delta) {
+  for (const pickup of colorPickups) {
+    if (updatePickupRespawn(pickup, delta)) continue;
+    if (!playerOverlapsPickup(pickup)) continue;
+
+    setActiveColor(pickup.color);
+    collectPickup(pickup, colorCrystalPoints, colorPalette[pickup.color].glow);
+  }
+}
+
+function updateStarPickups(delta) {
+  for (const pickup of starPickups) {
+    if (updatePickupRespawn(pickup, delta)) continue;
+    if (playerOverlapsPickup(pickup)) collectPickup(pickup, starPoints, '#ffd76d');
+  }
+}
+
+function updateCollectionEffects(delta) {
+  for (let index = collectionEffects.length - 1; index >= 0; index--) {
+    const effect = collectionEffects[index];
+    effect.age += delta;
+    if (effect.age >= effect.duration) collectionEffects.splice(index, 1);
+  }
+}
+
+function drawCollectionEffects() {
+  for (const effect of collectionEffects) {
+    const progress = effect.age / effect.duration;
+    const fade = 1 - progress;
+    const spread = effect.radius + progress * (effect.radius * 1.5 + 12);
+
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = effect.color;
+    ctx.lineWidth = 2 * fade;
+    ctx.shadowColor = effect.color;
+    ctx.shadowBlur = 12 * fade;
+    ctx.beginPath();
+    ctx.arc(effect.x, effect.y, spread, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = effect.color;
+    for (let particle = 0; particle < 8; particle++) {
+      const angle = particle * Math.PI / 4;
+      const distance = spread + effect.radius * 0.35;
+      ctx.beginPath();
+      ctx.arc(
+        effect.x + Math.cos(angle) * distance,
+        effect.y + Math.sin(angle) * distance,
+        Math.max(0.7, 2.5 * fade),
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
     }
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 13px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('+' + effect.points, effect.x, effect.y - spread - 9);
+    ctx.restore();
   }
 }
 
@@ -697,10 +857,11 @@ function updatePlayerAnimation(inputX, inputY, delta) {
 }
 
 function update(delta) {
+  updateCollectionEffects(delta);
   if (state !== 'playing') return;
 
   elapsed += delta;
-  const updatedScore = Math.floor(elapsed);
+  const updatedScore = Math.floor(elapsed) + scoreBonus;
   if (updatedScore !== score) {
     score = updatedScore;
     scoreLabel.textContent = score;
@@ -745,6 +906,7 @@ function update(delta) {
   constrainPlayer();
   updatePlayerAnimation(inputX, inputY, delta);
   updateColorPickups(delta);
+  updateStarPickups(delta);
 
   spawnTimer -= delta;
   if (spawnTimer <= 0) {
@@ -775,6 +937,7 @@ function render(time) {
   drawBackground(time);
   for (const meteor of meteors) drawMeteor(meteor);
   drawPlayer(time);
+  drawCollectionEffects();
 }
 
 function gameLoop(time) {
