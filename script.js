@@ -74,6 +74,8 @@ let finishPoint = null;
 let width = 0;
 let height = 0;
 let pixelRatio = 1;
+let backgroundGradient = null;
+let backgroundGlow = null;
 let player;
 let state = 'ready';
 let score = 0;
@@ -84,6 +86,8 @@ let levelMatchIndex = 0;
 let bestScore = readBestScore();
 let elapsed = 0;
 let lastFrame = 0;
+let animationFrameId = null;
+let renderPending = true;
 let pointerHeld = false;
 let pointerX = null;
 let pointerY = null;
@@ -453,6 +457,14 @@ function saveBestScore() {
 }
 
 function resizeCanvas() {
+  const colorPickupStates = colorPickups.map((pickup) => ({
+    collected: pickup.collected,
+    respawnTimer: pickup.respawnTimer
+  }));
+  const starPickupStates = starPickups.map((pickup) => ({
+    collected: pickup.collected,
+    respawnTimer: pickup.respawnTimer
+  }));
   const rect = canvas.getBoundingClientRect();
   pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
   width = rect.width;
@@ -460,7 +472,20 @@ function resizeCanvas() {
   canvas.width = Math.round(width * pixelRatio);
   canvas.height = Math.round(height * pixelRatio);
   ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  backgroundGradient = ctx.createLinearGradient(0, 0, width, height);
+  backgroundGradient.addColorStop(0, '#131b3d');
+  backgroundGradient.addColorStop(0.55, '#111733');
+  backgroundGradient.addColorStop(1, '#25143d');
+  backgroundGlow = ctx.createRadialGradient(width * 0.5, height * 0.45, 0, width * 0.5, height * 0.45, width * 0.7);
+  backgroundGlow.addColorStop(0, 'rgba(64, 115, 190, 0.17)');
+  backgroundGlow.addColorStop(1, 'rgba(64, 115, 190, 0)');
   buildWorldGeometry();
+  if (colorPickupStates.length === colorPickups.length) {
+    colorPickups.forEach((pickup, index) => Object.assign(pickup, colorPickupStates[index]));
+  }
+  if (starPickupStates.length === starPickups.length) {
+    starPickups.forEach((pickup, index) => Object.assign(pickup, starPickupStates[index]));
+  }
   stars = Array.from({ length: Math.round(width * height / 4200) }, () => ({
     x: Math.random() * width,
     y: Math.random() * height,
@@ -470,6 +495,9 @@ function resizeCanvas() {
   if (player) {
     constrainPlayer();
   }
+  collectionEffects.length = 0;
+  renderPending = true;
+  scheduleGameLoop();
 }
 
 function buildWorldGeometry() {
@@ -625,8 +653,8 @@ function buildWorldGeometry() {
   ];
   movingPlatforms = movingPlatformLayout.map((platform) => ({
     ...platform,
-    x: platform.baseX + (platform.axis === 'x' ? Math.sin(platform.phase) * platform.range : 0),
-    y: platform.baseY + (platform.axis === 'y' ? Math.sin(platform.phase) * platform.range : 0)
+    x: platform.baseX + (platform.axis === 'x' ? Math.sin(elapsed * platform.speed + platform.phase) * platform.range : 0),
+    y: platform.baseY + (platform.axis === 'y' ? Math.sin(elapsed * platform.speed + platform.phase) * platform.range : 0)
   }));
   barriers = [];
   const movingBarrierLayout = level === 3 ? [
@@ -678,8 +706,8 @@ function buildWorldGeometry() {
   ] : [];
   movingBarriers = movingBarrierLayout.map((barrier) => ({
     ...barrier,
-    x: barrier.baseX + (barrier.axis === 'x' ? Math.sin(barrier.phase) * barrier.range : 0),
-    y: barrier.baseY + (barrier.axis === 'y' ? Math.sin(barrier.phase) * barrier.range : 0)
+    x: barrier.baseX + (barrier.axis === 'x' ? Math.sin(elapsed * barrier.speed + barrier.phase) * barrier.range : 0),
+    y: barrier.baseY + (barrier.axis === 'y' ? Math.sin(elapsed * barrier.speed + barrier.phase) * barrier.range : 0)
   }));
   spikeHazards = [];
   rotatingObstacles = level === 3 ? [
@@ -808,6 +836,35 @@ function constrainPlayer() {
   if (player.y === minY || player.y === maxY) player.vy = 0;
 }
 
+function ensureClearSpawnPosition() {
+  if (!solidObstacles.some(playerOverlapsRect)) return;
+
+  const halfSize = player.size / 2;
+  const startingY = player.y;
+  if (platforms.length) {
+    player.y = platforms[0].y - halfSize - 1;
+    if (!solidObstacles.some(playerOverlapsRect)) return;
+    player.y = startingY;
+  }
+
+  const wallWidth = Math.max(13, width * 0.045);
+  const minX = wallWidth + halfSize;
+  const maxX = width - wallWidth - halfSize;
+  const startingX = player.x;
+  const step = Math.max(4, halfSize);
+
+  for (let distance = step; distance <= maxX - minX; distance += step) {
+    for (const candidateX of [startingX + distance, startingX - distance]) {
+      if (candidateX < minX || candidateX > maxX) continue;
+      player.x = candidateX;
+      if (!solidObstacles.some(playerOverlapsRect)) return;
+    }
+  }
+
+  player.x = startingX;
+  console.warn('No clear player spawn was found at this viewport size.', { level, width, height });
+}
+
 function playerSupportedOnPlatform(platform, x, y) {
   const halfSize = player.size / 2;
   const overlapsX = player.x + halfSize > x && player.x - halfSize < x + platform.width;
@@ -833,29 +890,34 @@ function updateMovingPlatforms() {
       player.x += platform.x - oldX;
       player.y += platform.y - oldY;
     } else if (player) {
-      resolvePlayerAgainstMovingPlatform(platform);
+      resolvePlayerAgainstMovingObstacle(platform);
     }
   }
   for (const barrier of movingBarriers) {
+    const oldX = barrier.x;
+    const oldY = barrier.y;
     const movement = Math.sin(elapsed * barrier.speed + barrier.phase) * barrier.range;
     barrier.x = barrier.baseX + (barrier.axis === 'x' ? movement : 0);
     barrier.y = barrier.baseY + (barrier.axis === 'y' ? movement : 0);
+    if (player && (barrier.x !== oldX || barrier.y !== oldY)) {
+      resolvePlayerAgainstMovingObstacle(barrier);
+    }
   }
 }
 
-function resolvePlayerAgainstMovingPlatform(platform) {
-  if (!playerOverlapsRect(platform)) return;
+function resolvePlayerAgainstMovingObstacle(obstacle) {
+  if (!playerOverlapsRect(obstacle)) return;
 
   const halfSize = player.size / 2;
-  if (platform.axis === 'x') {
-    player.x = player.x < platform.x + platform.width / 2
-      ? platform.x - halfSize
-      : platform.x + platform.width + halfSize;
+  if (obstacle.axis === 'x') {
+    player.x = player.x < obstacle.x + obstacle.width / 2
+      ? obstacle.x - halfSize
+      : obstacle.x + obstacle.width + halfSize;
     player.vx = 0;
   } else {
-    player.y = player.y < platform.y + platform.height / 2
-      ? platform.y - halfSize
-      : platform.y + platform.height + halfSize;
+    player.y = player.y < obstacle.y + obstacle.height / 2
+      ? obstacle.y - halfSize
+      : obstacle.y + obstacle.height + halfSize;
     player.vy = 0;
   }
 }
@@ -972,10 +1034,11 @@ function startGame(selectedLevel = level) {
   activeColor = 'red';
   buildWorldGeometry();
   collectionEffects.length = 0;
+  const playerSize = Math.max(24, Math.min(38, width * 0.065));
   player = {
     x: width * 0.1,
-    y: height - Math.max(65, height * 0.15),
-    size: Math.max(24, Math.min(38, width * 0.065)),
+    y: height * 0.92 - playerSize / 2 - Math.max(2, height * 0.01),
+    size: playerSize,
     speed: Math.max(260, width * 0.55),
     color: activeColor,
     vx: 0,
@@ -991,6 +1054,7 @@ function startGame(selectedLevel = level) {
   };
   updateColorDisplay();
   constrainPlayer();
+  ensureClearSpawnPosition();
   scoreLabel.textContent = score;
   collectedObjectsLabel.textContent = collectedObjectCount;
   currentLevelLabel.textContent = level;
@@ -999,6 +1063,7 @@ function startGame(selectedLevel = level) {
   screen.classList.add('is-hidden');
   showScreenPanel('main-menu-panel');
   if (audioEnabled && initializeAudio()) startBackgroundMusic();
+  scheduleGameLoop();
   return true;
 }
 
@@ -1015,6 +1080,8 @@ function pauseGame() {
   screen.classList.add('is-paused');
   screen.classList.remove('is-hidden');
   showScreenPanel('pause-menu-panel');
+  renderPending = true;
+  scheduleGameLoop();
 }
 
 function resumeGame() {
@@ -1023,6 +1090,7 @@ function resumeGame() {
   screen.classList.remove('is-paused');
   screen.classList.add('is-hidden');
   if (audioEnabled && initializeAudio()) startBackgroundMusic();
+  scheduleGameLoop();
 }
 
 function restartGame() {
@@ -1050,6 +1118,8 @@ function endGame() {
   state = 'over';
   stopBackgroundMusic();
   saveRunProgress();
+  renderPending = true;
+  scheduleGameLoop();
   screen.classList.remove('is-paused');
   showScreenPanel('main-menu-panel');
   screenEyebrow.textContent = 'LEVEL ' + level + ' TRY AGAIN';
@@ -1065,6 +1135,8 @@ function completeLevel() {
   stopBackgroundMusic();
   saveRunProgress(true);
   playLevelCompleteSound();
+  renderPending = true;
+  scheduleGameLoop();
   screen.classList.remove('is-paused');
   showScreenPanel('main-menu-panel');
   screenEyebrow.textContent = 'LEVEL ' + level + ' COMPLETE';
@@ -1090,17 +1162,10 @@ function playSelectedLevel() {
 }
 
 function drawBackground(time) {
-  const gradient = ctx.createLinearGradient(0, 0, width, height);
-  gradient.addColorStop(0, '#131b3d');
-  gradient.addColorStop(0.55, '#111733');
-  gradient.addColorStop(1, '#25143d');
-  ctx.fillStyle = gradient;
+  ctx.fillStyle = backgroundGradient;
   ctx.fillRect(0, 0, width, height);
 
-  const glow = ctx.createRadialGradient(width * 0.5, height * 0.45, 0, width * 0.5, height * 0.45, width * 0.7);
-  glow.addColorStop(0, 'rgba(64, 115, 190, 0.17)');
-  glow.addColorStop(1, 'rgba(64, 115, 190, 0)');
-  ctx.fillStyle = glow;
+  ctx.fillStyle = backgroundGlow;
   ctx.fillRect(0, 0, width, height);
 
   drawArcadeArena(time);
@@ -1781,11 +1846,19 @@ function render(time) {
 }
 
 function gameLoop(time) {
+  animationFrameId = null;
   const delta = Math.min((time - (lastFrame || time)) / 1000, 0.04);
   lastFrame = time;
   update(delta);
-  if (state !== 'paused') render(time);
-  requestAnimationFrame(gameLoop);
+  if (state === 'playing' || renderPending) {
+    render(time);
+    renderPending = false;
+  }
+  if (state === 'playing' || renderPending) scheduleGameLoop();
+}
+
+function scheduleGameLoop() {
+  if (animationFrameId === null) animationFrameId = requestAnimationFrame(gameLoop);
 }
 
 playButton.addEventListener('click', playSelectedLevel);
@@ -1865,4 +1938,3 @@ document.querySelectorAll('.move-button').forEach((button) => {
 });
 
 resizeCanvas();
-requestAnimationFrame(gameLoop);
