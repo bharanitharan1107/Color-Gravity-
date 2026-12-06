@@ -16,6 +16,7 @@ const gravityButton = document.querySelector('#gravity-button');
 const gravityHint = document.querySelector('#gravity-hint');
 const collectedObjectsLabel = document.querySelector('#collected-objects');
 const currentLevelLabel = document.querySelector('#current-level');
+const soundToggleButton = document.querySelector('#sound-toggle');
 
 const colorPalette = {
   red: { label: 'RED', fill: '#ff5d73', glow: '#ff4968', outline: '#ffe0e5' },
@@ -36,6 +37,7 @@ const gravityStrength = 720;
 const levelDuration = 15;
 const colorCrystalPoints = 25;
 const starPoints = 50;
+const musicSequence = [261.63, 329.63, 392, 329.63, 293.66, 349.23, 440, 349.23];
 
 const keys = new Set();
 const meteors = [];
@@ -68,6 +70,14 @@ let pointerHeld = false;
 let pointerX = null;
 let pointerY = null;
 const touchDirections = new Set();
+let audioEnabled = true;
+let audioContext = null;
+let masterGain = null;
+let musicGain = null;
+let soundEffectsGain = null;
+let musicTimer = null;
+let musicStep = 0;
+let movementSoundTimer = 0;
 let targetColor = pickColor();
 let activeColor = pickDifferentColor(targetColor);
 let gravityDirection = 'down';
@@ -77,6 +87,167 @@ let gravityEffect = null;
 
 bestLabel.textContent = bestScore;
 updateColorDisplay();
+updateAudioButton();
+
+function updateAudioButton() {
+  soundToggleButton.textContent = audioEnabled ? 'SOUND ON' : 'SOUND OFF';
+  soundToggleButton.setAttribute('aria-label', audioEnabled ? 'Mute sound' : 'Unmute sound');
+  soundToggleButton.setAttribute('aria-pressed', String(audioEnabled));
+}
+
+function initializeAudio() {
+  if (!audioContext) {
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) {
+      soundToggleButton.disabled = true;
+      soundToggleButton.textContent = 'AUDIO N/A';
+      soundToggleButton.setAttribute('aria-label', 'Audio is not supported in this browser');
+      console.warn('Web Audio API is not supported in this browser.');
+      return false;
+    }
+
+    try {
+      audioContext = new AudioContextConstructor();
+      masterGain = audioContext.createGain();
+      musicGain = audioContext.createGain();
+      soundEffectsGain = audioContext.createGain();
+      musicGain.connect(masterGain);
+      soundEffectsGain.connect(masterGain);
+      masterGain.connect(audioContext.destination);
+      masterGain.gain.value = 0.7;
+      musicGain.gain.value = 0;
+      soundEffectsGain.gain.value = 0;
+    } catch (error) {
+      audioContext = null;
+      soundToggleButton.disabled = true;
+      soundToggleButton.textContent = 'AUDIO N/A';
+      soundToggleButton.setAttribute('aria-label', 'Audio is unavailable');
+      console.warn('Could not initialize game audio.', error);
+      return false;
+    }
+  }
+
+  if (audioContext.state === 'suspended') {
+    audioContext.resume().catch((error) => {
+      soundToggleButton.disabled = true;
+      soundToggleButton.textContent = 'AUDIO BLOCKED';
+      soundToggleButton.setAttribute('aria-label', 'Audio playback is blocked');
+      console.warn('Could not resume game audio.', error);
+    });
+  }
+  return true;
+}
+
+function setGain(gainNode, value) {
+  const now = audioContext.currentTime;
+  gainNode.gain.cancelScheduledValues(now);
+  gainNode.gain.setTargetAtTime(value, now, 0.04);
+}
+
+function updateAudioLevels() {
+  if (!audioContext) return;
+  setGain(musicGain, audioEnabled ? 0.16 : 0);
+  setGain(soundEffectsGain, audioEnabled ? 0.55 : 0);
+}
+
+function playTone(frequency, startAt, duration, waveform, volume, bus, endFrequency) {
+  if (!audioEnabled || !audioContext || !bus) return;
+
+  const oscillator = audioContext.createOscillator();
+  const envelope = audioContext.createGain();
+  const targetFrequency = endFrequency || frequency;
+  oscillator.type = waveform;
+  oscillator.frequency.setValueAtTime(frequency, startAt);
+  if (targetFrequency !== frequency) {
+    oscillator.frequency.exponentialRampToValueAtTime(targetFrequency, startAt + duration);
+  }
+  envelope.gain.setValueAtTime(0.0001, startAt);
+  envelope.gain.exponentialRampToValueAtTime(volume, startAt + Math.min(0.025, duration * 0.3));
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+  oscillator.connect(envelope);
+  envelope.connect(bus);
+  oscillator.start(startAt);
+  oscillator.stop(startAt + duration + 0.02);
+}
+
+function playMovementSound(inputX, inputY) {
+  if (!audioContext || !audioEnabled) return;
+  const pitch = 240 + Math.abs(inputX) * 55 + Math.abs(inputY) * 35 + Math.random() * 18;
+  playTone(pitch, audioContext.currentTime, 0.07, 'triangle', 0.035, soundEffectsGain);
+}
+
+function playColorMatchSound() {
+  if (!audioContext || !audioEnabled) return;
+  const startAt = audioContext.currentTime;
+  [523.25, 659.25, 783.99].forEach((frequency, index) => {
+    playTone(frequency, startAt + index * 0.055, 0.22, 'sine', 0.055, soundEffectsGain);
+  });
+}
+
+function playGravityChangeSound(direction) {
+  if (!audioContext || !audioEnabled) return;
+  const frequencies = { up: 660, right: 587, down: 392, left: 494 };
+  const startFrequency = frequencies[direction];
+  const endFrequency = frequencies[direction] * 1.5;
+  playTone(startFrequency, audioContext.currentTime, 0.18, 'triangle', 0.07, soundEffectsGain, endFrequency);
+}
+
+function playCollectSound(isStar) {
+  if (!audioContext || !audioEnabled) return;
+  const startAt = audioContext.currentTime;
+  const notes = isStar ? [783.99, 1046.5] : [587.33, 783.99];
+  notes.forEach((frequency, index) => {
+    playTone(frequency, startAt + index * 0.045, 0.16, 'sine', 0.06, soundEffectsGain);
+  });
+}
+
+function playLevelCompleteSound() {
+  if (!audioContext || !audioEnabled) return;
+  const startAt = audioContext.currentTime;
+  [392, 493.88, 587.33, 783.99].forEach((frequency, index) => {
+    playTone(frequency, startAt + index * 0.09, 0.3, 'triangle', 0.07, soundEffectsGain);
+  });
+}
+
+function scheduleMusicStep() {
+  if (!audioContext || !audioEnabled || state !== 'playing') return;
+  const frequency = musicSequence[musicStep % musicSequence.length];
+  const startAt = audioContext.currentTime + 0.025;
+  playTone(frequency, startAt, 0.2, 'sine', 0.045, musicGain);
+  if (musicStep % 4 === 0) {
+    playTone(frequency / 2, startAt, 0.38, 'triangle', 0.05, musicGain);
+  }
+  musicStep++;
+}
+
+function startBackgroundMusic() {
+  if (!audioEnabled || !audioContext || musicTimer !== null) return;
+  updateAudioLevels();
+  musicStep = 0;
+  scheduleMusicStep();
+  musicTimer = setInterval(scheduleMusicStep, 250);
+}
+
+function stopBackgroundMusic() {
+  if (musicTimer !== null) {
+    clearInterval(musicTimer);
+    musicTimer = null;
+  }
+  if (audioContext && musicGain) setGain(musicGain, 0);
+}
+
+function toggleSound() {
+  audioEnabled = !audioEnabled;
+  updateAudioButton();
+  if (!audioEnabled) {
+    stopBackgroundMusic();
+    updateAudioLevels();
+    return;
+  }
+  if (!initializeAudio()) return;
+  updateAudioLevels();
+  if (state === 'playing') startBackgroundMusic();
+}
 
 function pickColor() {
   return colorNames[Math.floor(Math.random() * colorNames.length)];
@@ -107,7 +278,10 @@ function setActiveColor(color) {
   activeColor = color;
   if (player) player.color = color;
   updateColorDisplay();
-  if (!wasMatched && isColorMatched()) cycleGravityDirection();
+  if (!wasMatched && isColorMatched()) {
+    playColorMatchSound();
+    cycleGravityDirection();
+  }
 }
 
 function cycleActiveColor() {
@@ -122,7 +296,10 @@ function setGravityDirection(direction) {
   gravityDirection = direction;
   gravityX = vector.x * gravityStrength;
   gravityY = vector.y * gravityStrength;
-  if (changed) gravityEffect = { direction, startedAt: lastFrame, duration: 700 };
+  if (changed) {
+    gravityEffect = { direction, startedAt: lastFrame, duration: 700 };
+    playGravityChangeSound(direction);
+  }
   updateGravityButton();
 }
 
@@ -506,10 +683,12 @@ function startGame() {
   collectedObjectsLabel.textContent = collectedObjectCount;
   currentLevelLabel.textContent = level;
   screen.classList.add('is-hidden');
+  if (audioEnabled && initializeAudio()) startBackgroundMusic();
 }
 
 function endGame() {
   state = 'over';
+  stopBackgroundMusic();
   if (score > bestScore) {
     bestScore = score;
     bestLabel.textContent = bestScore;
@@ -964,6 +1143,7 @@ function collectPickup(pickup, points, color) {
   scoreBonus += points;
   score = Math.floor(elapsed) + scoreBonus;
   scoreLabel.textContent = score;
+  playCollectSound(points === starPoints);
   collectionEffects.push({
     x: pickup.x,
     y: pickup.y,
@@ -1127,6 +1307,7 @@ function update(delta) {
   if (updatedLevel !== level) {
     level = updatedLevel;
     currentLevelLabel.textContent = level;
+    playLevelCompleteSound();
   }
 
   updateMovingPlatforms();
@@ -1146,6 +1327,16 @@ function update(delta) {
   } else if (inputX !== 0 && inputY !== 0) {
     inputX *= Math.SQRT1_2;
     inputY *= Math.SQRT1_2;
+  }
+
+  if (Math.hypot(inputX, inputY) > 0.1) {
+    movementSoundTimer -= delta;
+    if (movementSoundTimer <= 0) {
+      playMovementSound(inputX, inputY);
+      movementSoundTimer = 0.24;
+    }
+  } else {
+    movementSoundTimer = 0;
   }
 
   const acceleration = player.speed * 9;
@@ -1210,6 +1401,7 @@ function gameLoop(time) {
 }
 
 playButton.addEventListener('click', startGame);
+soundToggleButton.addEventListener('click', toggleSound);
 activeColorButton.addEventListener('click', cycleActiveColor);
 gravityButton.addEventListener('click', cycleGravityDirection);
 window.addEventListener('resize', resizeCanvas);
