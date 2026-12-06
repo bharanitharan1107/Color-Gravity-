@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090b18">
+  <title>Starfall — A Tiny Canvas Game</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="game-header">
+      <a class="brand" href="#" aria-label="Starfall home"><span class="brand-mark">✦</span> STARFALL</a>
+      <div class="game-hint">DODGE THE METEORS <span aria-hidden="true">·</span> SURVIVE THE NIGHT</div>
+      <div class="best-score">BEST <span id="best-score">0</span></div>
+    </header>
+
+    <section class="game-frame" aria-label="Starfall game">
+      <canvas id="game-canvas" aria-label="Dodge the falling meteors. Use the arrow keys, A and D, or drag to move.">
+        Your browser does not support HTML5 Canvas.
+      </canvas>
+      <div class="screen" id="screen">
+        <div class="screen-card">
+          <div class="eyebrow" id="screen-eyebrow">A LITTLE COSMIC CHALLENGE</div>
+          <h1 id="screen-title">Find your<br><span>safe orbit.</span></h1>
+          <p id="screen-copy">Meteors are falling. Keep moving and see how long you can last.</p>
+          <button id="play-button" type="button">LET’S PLAY <span aria-hidden="true">→</span></button>
+          <div class="control-hint"><span class="keycap">←</span><span class="keycap">→</span> or <span class="keycap">A</span><span class="keycap">D</span> to move <span class="hint-divider">·</span> drag on touch</div>
+        </div>
+      </div>
+      <div class="live-score" aria-live="polite">SCORE <span id="score">0</span></div>
+      <div class="mobile-controls" aria-label="Touch controls">
+        <button type="button" class="move-button" data-direction="-1" aria-label="Move left">←</button>
+        <button type="button" class="move-button" data-direction="1" aria-label="Move right">→</button>
+      </div>
+    </section>
+
+    <footer class="game-footer">
+      <span>ONE SHIP. INFINITE SPACE.</span>
+      <span>MADE FOR THE MOMENT <span class="footer-star">✦</span></span>
+    </footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
