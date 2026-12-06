@@ -7,6 +7,8 @@ const bestLabel = document.querySelector('#best-score');
 const screenEyebrow = document.querySelector('#screen-eyebrow');
 const screenTitle = document.querySelector('#screen-title');
 const screenCopy = document.querySelector('#screen-copy');
+const campaignProgressLabel = document.querySelector('#campaign-progress');
+const levelSelectButtons = Array.from(document.querySelectorAll('.level-select-button'));
 const activeColorLabel = document.querySelector('#active-color-label');
 const activeColorSwatch = document.querySelector('#active-color-swatch');
 const targetColorLabel = document.querySelector('#target-color-label');
@@ -41,7 +43,9 @@ const levelTargetSequences = {
   2: ['blue', 'yellow', 'red', 'green', 'blue', 'red'],
   3: ['green', 'yellow', 'blue', 'red', 'green', 'blue', 'yellow', 'red']
 };
+const campaignProgressStorageKey = 'starfall-campaign-progress';
 let levelTargetSequence = levelTargetSequences[1];
+let campaignProgress = readCampaignProgress();
 
 const keys = new Set();
 const meteors = [];
@@ -92,6 +96,7 @@ let gravityY = gravityStrength;
 let gravityEffect = null;
 
 bestLabel.textContent = bestScore;
+updateCampaignDisplay();
 updateColorDisplay();
 updateAudioButton();
 
@@ -343,6 +348,76 @@ function readBestScore() {
   } catch (error) {
     console.warn('Could not read the saved best score.', error);
     return 0;
+  }
+}
+
+function readCampaignProgress() {
+  const defaultProgress = {
+    unlockedLevel: 1,
+    completedLevels: [],
+    levelBestScores: { 1: 0, 2: 0, 3: 0 }
+  };
+  try {
+    const storedProgress = localStorage.getItem(campaignProgressStorageKey);
+    if (!storedProgress) return defaultProgress;
+    const parsedProgress = JSON.parse(storedProgress);
+    if (!parsedProgress || typeof parsedProgress !== 'object') {
+      throw new Error('Saved campaign progress is not an object.');
+    }
+
+    const completedLevels = Array.isArray(parsedProgress.completedLevels)
+      ? Array.from(new Set(parsedProgress.completedLevels.filter(
+        (completedLevel) => Number.isInteger(completedLevel) && completedLevel >= 1 && completedLevel <= 3
+      ))).sort((a, b) => a - b)
+      : [];
+    const storedUnlockedLevel = Number.isInteger(parsedProgress.unlockedLevel)
+      ? Math.max(1, Math.min(3, parsedProgress.unlockedLevel))
+      : 1;
+    const completedUnlockLevel = completedLevels.length
+      ? Math.min(3, completedLevels[completedLevels.length - 1] + 1)
+      : 1;
+    const storedBestScores = parsedProgress.levelBestScores || {};
+    const levelBestScores = { 1: 0, 2: 0, 3: 0 };
+    for (const levelNumber of [1, 2, 3]) {
+      const savedScore = storedBestScores[levelNumber];
+      if (typeof savedScore === 'number' && Number.isFinite(savedScore) && savedScore >= 0) {
+        levelBestScores[levelNumber] = Math.floor(savedScore);
+      }
+    }
+
+    return {
+      unlockedLevel: Math.max(storedUnlockedLevel, completedUnlockLevel),
+      completedLevels,
+      levelBestScores
+    };
+  } catch (error) {
+    console.warn('Could not read saved campaign progress.', error);
+    return defaultProgress;
+  }
+}
+
+function saveCampaignProgress() {
+  try {
+    localStorage.setItem(campaignProgressStorageKey, JSON.stringify(campaignProgress));
+  } catch (error) {
+    console.warn('Could not save campaign progress.', error);
+  }
+}
+
+function updateCampaignDisplay() {
+  const completedCount = campaignProgress.completedLevels.length;
+  campaignProgressLabel.textContent = 'CAMPAIGN ' + completedCount + '/3 COMPLETE · LEVEL '
+    + campaignProgress.unlockedLevel + (completedCount === 3 ? ' REPLAYABLE' : ' UNLOCKED');
+
+  for (const button of levelSelectButtons) {
+    const levelNumber = Number(button.dataset.level);
+    const completed = campaignProgress.completedLevels.includes(levelNumber);
+    const unlocked = levelNumber <= campaignProgress.unlockedLevel;
+    const status = completed ? 'COMPLETE' : unlocked ? 'READY' : 'LOCKED';
+    const best = campaignProgress.levelBestScores[levelNumber] || 0;
+    button.disabled = !unlocked;
+    button.querySelector('.level-select-status').textContent = status + ' · BEST ' + best;
+    button.setAttribute('aria-label', 'Level ' + levelNumber + ', ' + status.toLowerCase() + ', best score ' + best);
   }
 }
 
@@ -840,11 +915,22 @@ function checkHazardCollisions() {
 }
 
 function startGame(selectedLevel = level) {
+  const selectedLevelNumber = Number(selectedLevel);
+  if (!Number.isInteger(selectedLevelNumber) || !levelTargetSequences[selectedLevelNumber]) {
+    console.warn('Cannot start an invalid level.', selectedLevel);
+    return false;
+  }
+  if (selectedLevelNumber > campaignProgress.unlockedLevel) {
+    screenCopy.textContent = 'Complete Level ' + (selectedLevelNumber - 1) + ' to unlock Level ' + selectedLevelNumber + '.';
+    console.warn('Cannot start a locked level.', selectedLevelNumber);
+    return false;
+  }
+
   state = 'playing';
   score = 0;
   scoreBonus = 0;
   collectedObjectCount = 0;
-  level = levelTargetSequences[selectedLevel] ? selectedLevel : 1;
+  level = selectedLevelNumber;
   levelTargetSequence = levelTargetSequences[level];
   levelMatchIndex = 0;
   elapsed = 0;
@@ -888,16 +974,29 @@ function startGame(selectedLevel = level) {
   screen.classList.remove('is-complete');
   screen.classList.add('is-hidden');
   if (audioEnabled && initializeAudio()) startBackgroundMusic();
+  return true;
 }
 
-function endGame() {
-  state = 'over';
-  stopBackgroundMusic();
+function saveRunProgress(completed = false) {
+  if (completed && !campaignProgress.completedLevels.includes(level)) {
+    campaignProgress.completedLevels.push(level);
+    campaignProgress.completedLevels.sort((a, b) => a - b);
+    campaignProgress.unlockedLevel = Math.max(campaignProgress.unlockedLevel, Math.min(3, level + 1));
+  }
+  campaignProgress.levelBestScores[level] = Math.max(campaignProgress.levelBestScores[level], score);
   if (score > bestScore) {
     bestScore = score;
     bestLabel.textContent = bestScore;
     saveBestScore();
   }
+  saveCampaignProgress();
+  updateCampaignDisplay();
+}
+
+function endGame() {
+  state = 'over';
+  stopBackgroundMusic();
+  saveRunProgress();
   screenEyebrow.textContent = 'LEVEL ' + level + ' TRY AGAIN';
   screenTitle.innerHTML = 'The orbit<br><span>shifted.</span>';
   screenCopy.textContent = 'A moving hazard caught you. Try Level ' + level + ' again.';
@@ -909,11 +1008,7 @@ function endGame() {
 function completeLevel() {
   state = 'complete';
   stopBackgroundMusic();
-  if (score > bestScore) {
-    bestScore = score;
-    bestLabel.textContent = bestScore;
-    saveBestScore();
-  }
+  saveRunProgress(true);
   playLevelCompleteSound();
   screenEyebrow.textContent = 'LEVEL ' + level + ' COMPLETE';
   screenTitle.innerHTML = level < 3 ? 'One more<br><span>orbit awaits.</span>' : 'Campaign<br><span>complete!</span>';
@@ -927,7 +1022,14 @@ function completeLevel() {
 }
 
 function playSelectedLevel() {
-  startGame(state === 'complete' && level < 3 ? level + 1 : level);
+  const nextLevel = state === 'over'
+    ? level
+    : state === 'complete' && level < 3
+      ? level + 1
+      : state === 'complete'
+        ? level
+        : campaignProgress.unlockedLevel;
+  startGame(nextLevel);
 }
 
 function drawBackground(time) {
@@ -1630,6 +1732,9 @@ function gameLoop(time) {
 }
 
 playButton.addEventListener('click', playSelectedLevel);
+for (const button of levelSelectButtons) {
+  button.addEventListener('click', () => startGame(Number(button.dataset.level)));
+}
 soundToggleButton.addEventListener('click', toggleSound);
 gravityButton.addEventListener('click', cycleGravityDirection);
 window.addEventListener('resize', resizeCanvas);
