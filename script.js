@@ -34,10 +34,10 @@ const gravityVectors = {
 };
 const gravityKeyDirections = { '1': 'up', '2': 'down', '3': 'left', '4': 'right' };
 const gravityStrength = 720;
-const levelDuration = 15;
 const colorCrystalPoints = 25;
 const starPoints = 50;
 const musicSequence = [261.63, 329.63, 392, 329.63, 293.66, 349.23, 440, 349.23];
+const levelTargetSequence = ['blue', 'green', 'yellow'];
 
 const keys = new Set();
 const meteors = [];
@@ -53,6 +53,7 @@ let colorPickups = [];
 let starPickups = [];
 let collectionEffects = [];
 let solidObstacles = [];
+let finishPoint = null;
 let width = 0;
 let height = 0;
 let pixelRatio = 1;
@@ -62,9 +63,9 @@ let score = 0;
 let scoreBonus = 0;
 let collectedObjectCount = 0;
 let level = 1;
+let levelMatchIndex = 0;
 let bestScore = readBestScore();
 let elapsed = 0;
-let spawnTimer = 0;
 let lastFrame = 0;
 let pointerHeld = false;
 let pointerX = null;
@@ -284,6 +285,15 @@ function setActiveColor(color) {
   }
 }
 
+function advanceLevelMatch() {
+  levelMatchIndex++;
+  if (levelMatchIndex < levelTargetSequence.length) {
+    targetColor = levelTargetSequence[levelMatchIndex];
+  }
+  updateColorDisplay();
+  updateFinishGate();
+}
+
 function cycleActiveColor() {
   const nextIndex = (colorNames.indexOf(activeColor) + 1) % colorNames.length;
   setActiveColor(colorNames[nextIndex]);
@@ -308,7 +318,14 @@ function updateGravityButton() {
   gravityButton.textContent = 'GRAVITY ' + vector.arrow + ' ' + gravityDirection.toUpperCase();
   const matched = isColorMatched();
   gravityButton.disabled = !matched;
-  gravityHint.textContent = matched ? 'MATCH! GRAVITY ACTIVE' : 'MATCH TARGET TO UNLOCK';
+  if (state === 'playing' && levelMatchIndex >= levelTargetSequence.length) {
+    gravityHint.textContent = 'MATCHES COMPLETE · REACH EXIT';
+  } else if (state === 'playing') {
+    const progress = (levelMatchIndex + 1) + '/' + levelTargetSequence.length;
+    gravityHint.textContent = matched ? 'MATCH ' + progress + ' · GRAVITY ACTIVE' : 'MATCH ' + progress + ' TO UNLOCK';
+  } else {
+    gravityHint.textContent = matched ? 'MATCH! GRAVITY ACTIVE' : 'MATCH TARGET TO UNLOCK';
+  }
   gravityButton.setAttribute(
     'aria-label',
     matched ? 'Change gravity direction. Current direction: ' + gravityDirection : 'Gravity locked. Match the target color to change direction.'
@@ -371,9 +388,10 @@ function buildWorldGeometry() {
   ];
 
   platforms = [
-    { x: width * 0.68, y: height * 0.36, color: '#58e6d4', prop: 'crystal' },
-    { x: width * 0.69, y: height * 0.57, color: '#ff86ae', prop: 'console' },
-    { x: width * 0.12, y: height * 0.72, color: '#f5bc68', prop: 'plant' }
+    { x: width * 0.17, y: height * 0.75, color: '#58e6d4' },
+    { x: width * 0.37, y: height * 0.59, color: '#91a4ff' },
+    { x: width * 0.57, y: height * 0.43, color: '#70e8df' },
+    { x: width * 0.77, y: height * 0.32, color: '#f5bc68' }
   ].map((platform) => ({
     ...platform,
     x: Math.max(wallWidth + 4, Math.min(platform.x, width - wallWidth - platformWidth - 4)),
@@ -381,133 +399,61 @@ function buildWorldGeometry() {
     height: platformHeight
   }));
 
-  movingPlatforms = [
-    {
-      baseX: width * 0.32,
-      baseY: height * 0.39,
-      width: Math.min(width * 0.19, 165),
-      height: platformHeight,
-      axis: 'x',
-      range: width * 0.1,
-      speed: 0.8,
-      phase: 0,
-      color: '#91a4ff'
-    },
-    {
-      baseX: width * 0.17,
-      baseY: height * 0.6,
-      width: Math.min(width * 0.16, 140),
-      height: platformHeight,
-      axis: 'y',
-      range: height * 0.055,
-      speed: 0.65,
-      phase: 1.1,
-      color: '#70e8df'
-    }
-  ].map((platform) => ({
-    ...platform,
-    x: platform.baseX + (platform.axis === 'x' ? Math.sin(platform.phase) * platform.range : 0),
-    y: platform.baseY + (platform.axis === 'y' ? Math.sin(platform.phase) * platform.range : 0)
-  }));
-
-  barriers = [
-    {
-      x: width * 0.62,
-      y: height * 0.24,
-      width: Math.max(7, width * 0.014),
-      height: height * 0.15,
-      color: '#62e4f4'
-    },
-    {
-      x: width * 0.38,
-      y: height * 0.68,
-      width: width * 0.16,
-      height: Math.max(7, height * 0.015),
-      color: '#b28cff'
-    }
-  ];
-
-  function makeSpikePatch(platform, startRatio) {
-    const spikeWidth = Math.max(8, Math.min(13, platform.width * 0.065));
-    const spikeHeight = Math.max(9, platform.height * 0.9);
-    return Array.from({ length: 4 }, (_, index) => ({
-      x: platform.x + platform.width * startRatio + index * spikeWidth,
-      y: platform.y - spikeHeight,
-      width: spikeWidth,
-      height: spikeHeight
-    }));
-  }
-  spikeHazards = [
-    ...makeSpikePatch(platforms[0], 0.56),
-    ...makeSpikePatch(platforms[2], 0.56)
-  ];
-
-  rotatingObstacles = [
-    {
-      x: width * 0.52,
-      y: height * 0.3,
-      length: width * 0.14,
-      thickness: Math.max(6, width * 0.012),
-      speed: 1.05,
-      phase: 0.35,
-      color: '#ed74fa',
-      angle: 0.35
-    },
-    {
-      x: width * 0.56,
-      y: height * 0.52,
-      length: width * 0.12,
-      thickness: Math.max(6, width * 0.012),
-      speed: -0.78,
-      phase: 1.4,
-      color: '#ff7b99',
-      angle: 1.4
-    }
-  ];
-
-  coloredObjects = platforms.map((platform) => {
-    const propX = platform.x + platform.width * (platform.prop === 'console' ? 0.72 : 0.22);
-    if (platform.prop === 'crystal') {
-      return { type: 'crystal', x: propX - 6, y: platform.y - 22, width: 12, height: 16, color: platform.color };
-    }
-    if (platform.prop === 'console') {
-      return { type: 'console', x: propX - 12, y: platform.y - 19, width: 24, height: 17, color: platform.color };
-    }
-    return { type: 'plant', x: propX - 9, y: platform.y - 28, width: 19, height: 20, color: platform.color };
-  });
+  movingPlatforms = [];
+  barriers = [];
+  spikeHazards = [];
+  rotatingObstacles = [];
+  coloredObjects = [];
 
   const pickupRadius = Math.max(9, Math.min(13, width * 0.022));
   const pickupPositions = [
-    { x: 0.27, y: 0.3 },
-    { x: 0.48, y: 0.48 },
-    { x: 0.42, y: 0.64 },
-    { x: 0.53, y: 0.75 }
+    { color: 'red', requiredMatchIndex: -1, x: width * 0.25, y: floorY - pickupRadius },
+    { color: 'blue', requiredMatchIndex: 0, x: platforms[0].x + platforms[0].width * 0.55, y: platforms[0].y - pickupRadius },
+    { color: 'green', requiredMatchIndex: 1, x: platforms[1].x + platforms[1].width * 0.55, y: platforms[1].y - pickupRadius },
+    { color: 'yellow', requiredMatchIndex: 2, x: platforms[2].x + platforms[2].width * 0.55, y: platforms[2].y - pickupRadius }
   ];
-  colorPickups = colorNames.map((color, index) => ({
-    color,
-    x: Math.max(width * 0.045 + pickupRadius + 5, Math.min(width * pickupPositions[index].x, width * 0.955 - pickupRadius - 5)),
-    y: Math.max(height * 0.12 + pickupRadius + 5, Math.min(height * pickupPositions[index].y, height * 0.92 - pickupRadius - 5)),
+  colorPickups = pickupPositions.map((pickup) => ({
+    color: pickup.color,
+    requiredMatchIndex: pickup.requiredMatchIndex,
+    x: Math.max(width * 0.045 + pickupRadius + 5, Math.min(pickup.x, width * 0.955 - pickupRadius - 5)),
+    y: pickup.y,
     radius: pickupRadius,
     collected: false,
-    respawnTimer: 0
+    respawnTimer: 0,
+    respawns: false
   }));
 
   const starRadius = Math.max(10, Math.min(14, width * 0.024));
   const starPositions = [
-    { x: 0.74, y: 0.23 },
-    { x: 0.24, y: 0.48 },
-    { x: 0.76, y: 0.67 }
+    { x: platforms[0].x + platforms[0].width * 0.3, y: platforms[0].y - starRadius * 2.8 },
+    { x: platforms[1].x + platforms[1].width * 0.3, y: platforms[1].y - starRadius * 2.8 },
+    { x: platforms[2].x + platforms[2].width * 0.3, y: platforms[2].y - starRadius * 2.8 },
+    { x: platforms[3].x + platforms[3].width * 0.5, y: platforms[3].y - starRadius * 2.8 }
   ];
   starPickups = starPositions.map((position, index) => ({
-    x: Math.max(width * 0.045 + starRadius + 5, Math.min(width * position.x, width * 0.955 - starRadius - 5)),
-    y: Math.max(height * 0.12 + starRadius + 5, Math.min(height * position.y, height * 0.92 - starRadius - 5)),
+    x: Math.max(width * 0.045 + starRadius + 5, Math.min(position.x, width * 0.955 - starRadius - 5)),
+    y: position.y,
     radius: starRadius,
     phase: index * 2.1,
     collected: false,
-    respawnTimer: 0
+    respawnTimer: 0,
+    respawns: false
   }));
 
-  solidObstacles = [...walls, ...platforms, ...movingPlatforms, ...barriers, ...coloredObjects];
+  finishPoint = {
+    x: width * 0.845,
+    y: height * 0.2,
+    width: Math.max(28, width * 0.045),
+    height: Math.max(42, height * 0.12)
+  };
+  updateFinishGate();
+}
+
+function updateFinishGate() {
+  solidObstacles = [...walls, ...platforms];
+  if (finishPoint && levelMatchIndex < levelTargetSequence.length) {
+    solidObstacles.push(finishPoint);
+  }
 }
 
 function constrainPlayer() {
@@ -634,23 +580,23 @@ function startGame() {
   scoreBonus = 0;
   collectedObjectCount = 0;
   level = 1;
+  levelMatchIndex = 0;
   elapsed = 0;
-  movingPlatforms.forEach((platform) => {
-    platform.x = platform.baseX + (platform.axis === 'x' ? Math.sin(platform.phase) * platform.range : 0);
-    platform.y = platform.baseY + (platform.axis === 'y' ? Math.sin(platform.phase) * platform.range : 0);
-  });
-  rotatingObstacles.forEach((obstacle) => {
-    obstacle.angle = obstacle.phase;
-  });
-  spawnTimer = 0.35;
+  gravityDirection = 'down';
+  gravityX = gravityVectors.down.x * gravityStrength;
+  gravityY = gravityVectors.down.y * gravityStrength;
+  gravityEffect = null;
+  movementSoundTimer = 0;
   meteors.length = 0;
   keys.clear();
   touchDirections.clear();
   pointerHeld = false;
   pointerX = null;
   pointerY = null;
-  targetColor = pickColor();
-  activeColor = pickDifferentColor(targetColor);
+  targetColor = levelTargetSequence[0];
+  activeColor = 'red';
+  player = null;
+  updateFinishGate();
   colorPickups.forEach((pickup) => {
     pickup.collected = false;
     pickup.respawnTimer = 0;
@@ -661,7 +607,7 @@ function startGame() {
   });
   collectionEffects.length = 0;
   player = {
-    x: width / 2,
+    x: width * 0.1,
     y: height - Math.max(65, height * 0.15),
     size: Math.max(24, Math.min(38, width * 0.065)),
     speed: Math.max(260, width * 0.55),
@@ -682,6 +628,7 @@ function startGame() {
   scoreLabel.textContent = score;
   collectedObjectsLabel.textContent = collectedObjectCount;
   currentLevelLabel.textContent = level;
+  screen.classList.remove('is-complete');
   screen.classList.add('is-hidden');
   if (audioEnabled && initializeAudio()) startBackgroundMusic();
 }
@@ -698,6 +645,23 @@ function endGame() {
   screenTitle.innerHTML = 'You lasted<br><span>' + Math.floor(elapsed) + ' seconds.</span>';
   screenCopy.textContent = 'A hazard got you. Ready to take another orbit?';
   playButton.innerHTML = 'PLAY AGAIN <span aria-hidden="true">→</span>';
+  screen.classList.remove('is-hidden');
+}
+
+function completeLevel() {
+  state = 'complete';
+  stopBackgroundMusic();
+  if (score > bestScore) {
+    bestScore = score;
+    bestLabel.textContent = bestScore;
+    saveBestScore();
+  }
+  playLevelCompleteSound();
+  screenEyebrow.textContent = 'LEVEL 1 COMPLETE';
+  screenTitle.innerHTML = 'You found<br><span>your orbit.</span>';
+  screenCopy.textContent = 'Score: ' + score + ' · Collectibles: ' + collectedObjectCount + '. Ready to play Level 1 again?';
+  playButton.innerHTML = 'PLAY LEVEL 1 AGAIN <span aria-hidden="true">→</span>';
+  screen.classList.add('is-complete');
   screen.classList.remove('is-hidden');
 }
 
@@ -943,7 +907,7 @@ function drawArcadeArena(time) {
 
   for (let index = 0; index < colorPickups.length; index++) {
     const pickup = colorPickups[index];
-    if (pickup.collected) continue;
+    if (pickup.collected || (pickup.requiredMatchIndex >= 0 && pickup.requiredMatchIndex !== levelMatchIndex)) continue;
     const color = colorPalette[pickup.color];
     const pulse = 0.85 + Math.sin(time * 0.004 + index) * 0.15;
     const bob = Math.sin(time * 0.003 + index) * 2;
@@ -1007,6 +971,28 @@ function drawArcadeArena(time) {
     ctx.beginPath();
     ctx.arc(0, 0, pickup.radius * 0.16, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+  }
+
+  if (finishPoint) {
+    const unlocked = levelMatchIndex >= levelTargetSequence.length;
+    const doorColor = unlocked ? '#58e6d4' : '#b7a4ff';
+    ctx.save();
+    ctx.shadowColor = doorColor;
+    ctx.shadowBlur = unlocked ? 18 : 8;
+    ctx.fillStyle = unlocked ? 'rgba(23, 71, 79, 0.9)' : 'rgba(35, 38, 72, 0.94)';
+    ctx.fillRect(finishPoint.x, finishPoint.y, finishPoint.width, finishPoint.height);
+    ctx.strokeStyle = doorColor;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(finishPoint.x, finishPoint.y, finishPoint.width, finishPoint.height);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = doorColor;
+    ctx.fillRect(finishPoint.x + finishPoint.width * 0.22, finishPoint.y + finishPoint.height * 0.18,
+      finishPoint.width * 0.56, 2);
+    ctx.font = 'bold 8px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('EXIT', finishPoint.x + finishPoint.width / 2, finishPoint.y + finishPoint.height - 4);
     ctx.restore();
   }
   ctx.restore();
@@ -1130,6 +1116,7 @@ function playerOverlapsPickup(pickup) {
 
 function updatePickupRespawn(pickup, delta) {
   if (!pickup.collected) return false;
+  if (!pickup.respawns) return true;
   pickup.respawnTimer -= delta;
   if (pickup.respawnTimer <= 0) pickup.collected = false;
   return true;
@@ -1157,10 +1144,14 @@ function collectPickup(pickup, points, color) {
 
 function updateColorPickups(delta) {
   for (const pickup of colorPickups) {
+    if (pickup.requiredMatchIndex >= 0 && pickup.requiredMatchIndex !== levelMatchIndex) continue;
     if (updatePickupRespawn(pickup, delta)) continue;
     if (!playerOverlapsPickup(pickup)) continue;
 
     setActiveColor(pickup.color);
+    if (pickup.color === targetColor && isColorMatched() && levelMatchIndex < levelTargetSequence.length) {
+      advanceLevelMatch();
+    }
     collectPickup(pickup, colorCrystalPoints, colorPalette[pickup.color].glow);
   }
 }
@@ -1303,12 +1294,6 @@ function update(delta) {
     score = updatedScore;
     scoreLabel.textContent = score;
   }
-  const updatedLevel = Math.floor(elapsed / levelDuration) + 1;
-  if (updatedLevel !== level) {
-    level = updatedLevel;
-    currentLevelLabel.textContent = level;
-    playLevelCompleteSound();
-  }
 
   updateMovingPlatforms();
   updateRotatingObstacles();
@@ -1359,29 +1344,8 @@ function update(delta) {
   if (checkHazardCollisions()) return;
   updateColorPickups(delta);
   updateStarPickups(delta);
-
-  spawnTimer -= delta;
-  if (spawnTimer <= 0) {
-    spawnMeteor();
-    spawnTimer = Math.max(0.22, 0.85 - elapsed * 0.012) * (0.72 + Math.random() * 0.55);
-  }
-
-  for (let i = meteors.length - 1; i >= 0; i--) {
-    const meteor = meteors[i];
-    meteor.y += meteor.speed * delta;
-    meteor.x += meteor.drift * delta;
-    meteor.rotation += delta * 0.3;
-
-    const halfSize = player.size / 2;
-    const closestX = Math.max(player.x - halfSize, Math.min(meteor.x, player.x + halfSize));
-    const closestY = Math.max(player.y - halfSize, Math.min(meteor.y, player.y + halfSize));
-    const dx = meteor.x - closestX;
-    const dy = meteor.y - closestY;
-    if (dx * dx + dy * dy < meteor.radius * meteor.radius) {
-      endGame();
-      return;
-    }
-    if (meteor.y - meteor.length > height + 10) meteors.splice(i, 1);
+  if (levelMatchIndex >= levelTargetSequence.length && playerOverlapsRect(finishPoint)) {
+    completeLevel();
   }
 }
 
