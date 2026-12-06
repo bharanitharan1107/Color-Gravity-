@@ -2,6 +2,14 @@ const canvas = document.querySelector('#game-canvas');
 const ctx = canvas.getContext('2d');
 const screen = document.querySelector('#screen');
 const playButton = document.querySelector('#play-button');
+const screenPanels = Array.from(document.querySelectorAll('.menu-panel'));
+const levelSelectionButton = document.querySelector('#level-selection-button');
+const instructionsButton = document.querySelector('#instructions-button');
+const soundSettingsButton = document.querySelector('#sound-settings-button');
+const soundSettingsToggleButton = document.querySelector('#sound-settings-toggle');
+const resumeButton = document.querySelector('#resume-button');
+const restartButton = document.querySelector('#restart-button');
+const pauseButton = document.querySelector('#pause-button');
 const scoreLabel = document.querySelector('#score');
 const bestLabel = document.querySelector('#best-score');
 const screenEyebrow = document.querySelector('#screen-eyebrow');
@@ -104,6 +112,13 @@ function updateAudioButton() {
   soundToggleButton.textContent = audioEnabled ? 'SOUND ON' : 'SOUND OFF';
   soundToggleButton.setAttribute('aria-label', audioEnabled ? 'Mute sound' : 'Unmute sound');
   soundToggleButton.setAttribute('aria-pressed', String(audioEnabled));
+  soundSettingsToggleButton.textContent = audioEnabled ? 'SOUND ON' : 'SOUND OFF';
+  soundSettingsToggleButton.setAttribute('aria-pressed', String(audioEnabled));
+  soundSettingsToggleButton.disabled = soundToggleButton.disabled;
+}
+
+function showScreenPanel(panelId) {
+  for (const panel of screenPanels) panel.hidden = panel.id !== panelId;
 }
 
 function initializeAudio() {
@@ -980,9 +995,39 @@ function startGame(selectedLevel = level) {
   collectedObjectsLabel.textContent = collectedObjectCount;
   currentLevelLabel.textContent = level;
   screen.classList.remove('is-complete');
+  screen.classList.remove('is-paused');
   screen.classList.add('is-hidden');
+  showScreenPanel('main-menu-panel');
   if (audioEnabled && initializeAudio()) startBackgroundMusic();
   return true;
+}
+
+function pauseGame() {
+  if (state !== 'playing') return;
+  state = 'paused';
+  stopBackgroundMusic();
+  keys.clear();
+  touchDirections.clear();
+  pointerHeld = false;
+  pointerX = null;
+  pointerY = null;
+  screen.classList.remove('is-complete');
+  screen.classList.add('is-paused');
+  screen.classList.remove('is-hidden');
+  showScreenPanel('pause-menu-panel');
+}
+
+function resumeGame() {
+  if (state !== 'paused') return;
+  state = 'playing';
+  screen.classList.remove('is-paused');
+  screen.classList.add('is-hidden');
+  if (audioEnabled && initializeAudio()) startBackgroundMusic();
+}
+
+function restartGame() {
+  if (state !== 'paused') return;
+  startGame(level);
 }
 
 function saveRunProgress(completed = false) {
@@ -1005,6 +1050,8 @@ function endGame() {
   state = 'over';
   stopBackgroundMusic();
   saveRunProgress();
+  screen.classList.remove('is-paused');
+  showScreenPanel('main-menu-panel');
   screenEyebrow.textContent = 'LEVEL ' + level + ' TRY AGAIN';
   screenTitle.innerHTML = 'The orbit<br><span>shifted.</span>';
   screenCopy.textContent = 'A moving hazard caught you. Try Level ' + level + ' again.';
@@ -1018,6 +1065,8 @@ function completeLevel() {
   stopBackgroundMusic();
   saveRunProgress(true);
   playLevelCompleteSound();
+  screen.classList.remove('is-paused');
+  showScreenPanel('main-menu-panel');
   screenEyebrow.textContent = 'LEVEL ' + level + ' COMPLETE';
   screenTitle.innerHTML = level < 3 ? 'One more<br><span>orbit awaits.</span>' : 'Campaign<br><span>complete!</span>';
   screenCopy.textContent = 'Score: ' + score + ' · Collectibles: ' + collectedObjectCount + '.'
@@ -1660,8 +1709,8 @@ function updatePlayerAnimation(inputX, inputY, delta) {
 }
 
 function update(delta) {
-  updateCollectionEffects(delta);
   if (state !== 'playing') return;
+  updateCollectionEffects(delta);
 
   elapsed += delta;
   const updatedScore = Math.floor(elapsed) + scoreBonus;
@@ -1735,11 +1784,21 @@ function gameLoop(time) {
   const delta = Math.min((time - (lastFrame || time)) / 1000, 0.04);
   lastFrame = time;
   update(delta);
-  render(time);
+  if (state !== 'paused') render(time);
   requestAnimationFrame(gameLoop);
 }
 
 playButton.addEventListener('click', playSelectedLevel);
+levelSelectionButton.addEventListener('click', () => showScreenPanel('level-selection-panel'));
+instructionsButton.addEventListener('click', () => showScreenPanel('instructions-panel'));
+soundSettingsButton.addEventListener('click', () => showScreenPanel('sound-settings-panel'));
+document.querySelector('#level-selection-back').addEventListener('click', () => showScreenPanel('main-menu-panel'));
+document.querySelector('#instructions-back').addEventListener('click', () => showScreenPanel('main-menu-panel'));
+document.querySelector('#sound-settings-back').addEventListener('click', () => showScreenPanel('main-menu-panel'));
+soundSettingsToggleButton.addEventListener('click', toggleSound);
+resumeButton.addEventListener('click', resumeGame);
+restartButton.addEventListener('click', restartGame);
+pauseButton.addEventListener('click', pauseGame);
 for (const button of levelSelectButtons) {
   button.addEventListener('click', () => startGame(Number(button.dataset.level)));
 }
@@ -1747,10 +1806,18 @@ soundToggleButton.addEventListener('click', toggleSound);
 gravityButton.addEventListener('click', cycleGravityDirection);
 window.addEventListener('resize', resizeCanvas);
 window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    if (state === 'playing') pauseGame();
+    else if (state === 'paused') resumeGame();
+    else showScreenPanel('main-menu-panel');
+    return;
+  }
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) event.preventDefault();
-  if (gravityKeyDirections[event.key]) setGravityDirection(gravityKeyDirections[event.key]);
-  keys.add(event.key);
-  if ((event.key === ' ' || event.key === 'Enter') && state !== 'playing') playSelectedLevel();
+  if (state === 'playing' && gravityKeyDirections[event.key]) setGravityDirection(gravityKeyDirections[event.key]);
+  if (state === 'playing') keys.add(event.key);
+  if ((event.key === ' ' || event.key === 'Enter') && event.target === document.body
+    && ['ready', 'over', 'complete'].includes(state)) playSelectedLevel();
 });
 window.addEventListener('keyup', (event) => keys.delete(event.key));
 window.addEventListener('blur', () => {

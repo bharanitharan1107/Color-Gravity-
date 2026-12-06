@@ -22,23 +22,63 @@
       </canvas>
       <div class="screen" id="screen">
         <div class="screen-card">
-          <div class="eyebrow" id="screen-eyebrow">A LITTLE COSMIC CHALLENGE</div>
-          <h1 id="screen-title">Find your<br><span>safe orbit.</span></h1>
-          <p id="screen-copy">Steer with arrows/WASD. Collect each revealed color crystal to switch color; match the target to rotate gravity. Collect stars and reach the glowing exit to finish Level 1.</p>
-          <div class="campaign-progress" id="campaign-progress" aria-live="polite">CAMPAIGN 0/3 COMPLETE · LEVEL 1 UNLOCKED</div>
-          <div class="level-select" role="group" aria-label="Select an unlocked level">
-            <button class="level-select-button" type="button" data-level="1">
-              <span>LEVEL 1</span><small class="level-select-status">READY · BEST 0</small>
-            </button>
-            <button class="level-select-button" type="button" data-level="2" disabled>
-              <span>LEVEL 2</span><small class="level-select-status">LOCKED · BEST 0</small>
-            </button>
-            <button class="level-select-button" type="button" data-level="3" disabled>
-              <span>LEVEL 3</span><small class="level-select-status">LOCKED · BEST 0</small>
-            </button>
-          </div>
-          <button id="play-button" type="button">LET’S PLAY <span aria-hidden="true">→</span></button>
-          <div class="control-hint"><span class="keycap">↑</span><span class="keycap">←</span><span class="keycap">↓</span><span class="keycap">→</span> or <span class="keycap">W</span><span class="keycap">A</span><span class="keycap">S</span><span class="keycap">D</span> to move <span class="hint-divider">·</span> drag on touch</div>
+          <section class="menu-panel" id="main-menu-panel" aria-labelledby="screen-title">
+            <div class="eyebrow" id="screen-eyebrow">A LITTLE COSMIC CHALLENGE</div>
+            <h1 id="screen-title">Find your<br><span>safe orbit.</span></h1>
+            <p id="screen-copy">Match each color crystal to shift gravity, gather stars, and find the exit. Your campaign progress saves automatically.</p>
+            <div class="menu-actions">
+              <button id="play-button" class="menu-primary" type="button">LET’S PLAY <span aria-hidden="true">→</span></button>
+              <button id="level-selection-button" class="menu-secondary" type="button">LEVEL SELECTION</button>
+              <button id="instructions-button" class="menu-secondary" type="button">INSTRUCTIONS</button>
+              <button id="sound-settings-button" class="menu-secondary" type="button">SOUND SETTINGS</button>
+            </div>
+            <div class="control-hint"><span class="keycap">↑</span><span class="keycap">←</span><span class="keycap">↓</span><span class="keycap">→</span> or <span class="keycap">W</span><span class="keycap">A</span><span class="keycap">S</span><span class="keycap">D</span> to move <span class="hint-divider">·</span> drag on touch</div>
+          </section>
+          <section class="menu-panel" id="level-selection-panel" aria-labelledby="level-selection-title" hidden>
+            <div class="eyebrow">CAMPAIGN MAP</div>
+            <h1 id="level-selection-title">Choose your<br><span>next orbit.</span></h1>
+            <p>Complete each stage to unlock the next. Replay any level you have unlocked.</p>
+            <div class="campaign-progress" id="campaign-progress" aria-live="polite">CAMPAIGN 0/3 COMPLETE · LEVEL 1 UNLOCKED</div>
+            <div class="level-select" role="group" aria-label="Select an unlocked level">
+              <button class="level-select-button" type="button" data-level="1">
+                <span>LEVEL 1</span><small class="level-select-status">READY · BEST 0</small>
+              </button>
+              <button class="level-select-button" type="button" data-level="2" disabled>
+                <span>LEVEL 2</span><small class="level-select-status">LOCKED · BEST 0</small>
+              </button>
+              <button class="level-select-button" type="button" data-level="3" disabled>
+                <span>LEVEL 3</span><small class="level-select-status">LOCKED · BEST 0</small>
+              </button>
+            </div>
+            <button class="menu-back" id="level-selection-back" type="button">BACK TO MENU</button>
+          </section>
+          <section class="menu-panel" id="instructions-panel" aria-labelledby="instructions-title" hidden>
+            <div class="eyebrow">HOW TO PLAY</div>
+            <h1 id="instructions-title">Read the<br><span>gravity.</span></h1>
+            <p>Move with the arrow keys or WASD, or drag on the game field.</p>
+            <ul class="instructions-list">
+              <li>Collect the revealed color crystal to change your color.</li>
+              <li>Match the target color to rotate gravity and open the exit.</li>
+              <li>Collect stars for points and avoid moving and rotating hazards.</li>
+            </ul>
+            <button class="menu-back" id="instructions-back" type="button">BACK TO MENU</button>
+          </section>
+          <section class="menu-panel" id="sound-settings-panel" aria-labelledby="sound-settings-title" hidden>
+            <div class="eyebrow">AUDIO</div>
+            <h1 id="sound-settings-title">Tune your<br><span>orbit.</span></h1>
+            <p>Toggle sound effects and ambient music.</p>
+            <button class="menu-primary sound-settings-toggle" id="sound-settings-toggle" type="button" aria-pressed="true">SOUND ON</button>
+            <button class="menu-back" id="sound-settings-back" type="button">BACK TO MENU</button>
+          </section>
+          <section class="menu-panel pause-panel" id="pause-menu-panel" aria-labelledby="pause-title" hidden>
+            <div class="eyebrow">GAME PAUSED</div>
+            <h1 id="pause-title">Take a<br><span>breath.</span></h1>
+            <p>Your current run is safely on hold.</p>
+            <div class="menu-actions pause-actions">
+              <button class="menu-primary" id="resume-button" type="button">RESUME <span aria-hidden="true">→</span></button>
+              <button class="menu-secondary" id="restart-button" type="button">RESTART LEVEL</button>
+            </div>
+          </section>
         </div>
       </div>
       <div class="game-hud" aria-label="Game status">
@@ -56,6 +96,7 @@
         <div class="gravity-control-group">
           <button class="gravity-button" id="gravity-button" type="button" aria-label="Change gravity direction. Current direction: down">GRAVITY ↓ DOWN</button>
           <span class="gravity-hint" id="gravity-hint" aria-live="polite"></span>
+          <button class="pause-button" id="pause-button" type="button" aria-label="Pause game">PAUSE <span aria-hidden="true">Ⅱ</span></button>
         </div>
       </div>
       <div class="mobile-controls" aria-label="Touch controls">
