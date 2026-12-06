@@ -709,7 +709,17 @@ function buildWorldGeometry() {
     x: barrier.baseX + (barrier.axis === 'x' ? Math.sin(elapsed * barrier.speed + barrier.phase) * barrier.range : 0),
     y: barrier.baseY + (barrier.axis === 'y' ? Math.sin(elapsed * barrier.speed + barrier.phase) * barrier.range : 0)
   }));
-  spikeHazards = [];
+  const spikeWidth = Math.max(18, width * 0.075);
+  const spikeHeight = Math.max(10, height * 0.025);
+  const spikePositions = level === 3 ? [0.2, 0.47, 0.74]
+    : level === 2 ? [0.27, 0.65]
+      : [0.53];
+  spikeHazards = spikePositions.map((position) => ({
+    x: width * position,
+    y: floorY - spikeHeight,
+    width: spikeWidth,
+    height: spikeHeight
+  }));
   rotatingObstacles = level === 3 ? [
     {
       x: width * 0.3,
