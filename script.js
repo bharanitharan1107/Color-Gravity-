@@ -38,6 +38,7 @@ let stars = [];
 let walls = [];
 let platforms = [];
 let coloredObjects = [];
+let colorPickups = [];
 let solidObstacles = [];
 let width = 0;
 let height = 0;
@@ -53,8 +54,8 @@ let pointerHeld = false;
 let pointerX = null;
 let pointerY = null;
 const touchDirections = new Set();
-let activeColor = pickColor();
 let targetColor = pickColor();
+let activeColor = pickDifferentColor(targetColor);
 let gravityDirection = 'down';
 let gravityX = 0;
 let gravityY = gravityStrength;
@@ -64,6 +65,11 @@ updateColorDisplay();
 
 function pickColor() {
   return colorNames[Math.floor(Math.random() * colorNames.length)];
+}
+
+function pickDifferentColor(color) {
+  const choices = colorNames.filter((name) => name !== color);
+  return choices[Math.floor(Math.random() * choices.length)];
 }
 
 function updateColorDisplay() {
@@ -190,6 +196,22 @@ function buildWorldGeometry() {
     return { type: 'plant', x: propX - 9, y: platform.y - 28, width: 19, height: 20, color: platform.color };
   });
 
+  const pickupRadius = Math.max(9, Math.min(13, width * 0.022));
+  const pickupPositions = [
+    { x: 0.27, y: 0.3 },
+    { x: 0.48, y: 0.48 },
+    { x: 0.42, y: 0.64 },
+    { x: 0.53, y: 0.75 }
+  ];
+  colorPickups = colorNames.map((color, index) => ({
+    color,
+    x: Math.max(width * 0.045 + pickupRadius + 5, Math.min(width * pickupPositions[index].x, width * 0.955 - pickupRadius - 5)),
+    y: Math.max(height * 0.12 + pickupRadius + 5, Math.min(height * pickupPositions[index].y, height * 0.92 - pickupRadius - 5)),
+    radius: pickupRadius,
+    collected: false,
+    respawnTimer: 0
+  }));
+
   solidObstacles = [...walls, ...platforms, ...coloredObjects];
 }
 
@@ -247,8 +269,12 @@ function startGame() {
   pointerHeld = false;
   pointerX = null;
   pointerY = null;
-  activeColor = pickColor();
   targetColor = pickColor();
+  activeColor = pickDifferentColor(targetColor);
+  colorPickups.forEach((pickup) => {
+    pickup.collected = false;
+    pickup.respawnTimer = 0;
+  });
   player = {
     x: width / 2,
     y: height - Math.max(65, height * 0.15),
@@ -417,6 +443,30 @@ function drawArcadeArena(time) {
       ctx.fill();
     }
   }
+
+  for (const pickup of colorPickups) {
+    if (pickup.collected) continue;
+    const color = colorPalette[pickup.color];
+    const pulse = 0.85 + Math.sin(time * 0.004 + colorNames.indexOf(pickup.color)) * 0.15;
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    ctx.shadowColor = color.glow;
+    ctx.shadowBlur = 15;
+    ctx.fillStyle = color.fill;
+    ctx.beginPath();
+    ctx.arc(pickup.x, pickup.y, pickup.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = color.outline;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#17203b';
+    ctx.font = 'bold ' + Math.max(8, pickup.radius) + 'px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(color.label[0], pickup.x, pickup.y + 0.5);
+    ctx.restore();
+  }
   ctx.restore();
 }
 
@@ -487,6 +537,27 @@ function spawnMeteor() {
   });
 }
 
+function updateColorPickups(delta) {
+  const halfSize = player.size / 2;
+  for (const pickup of colorPickups) {
+    if (pickup.collected) {
+      pickup.respawnTimer -= delta;
+      if (pickup.respawnTimer <= 0) pickup.collected = false;
+      continue;
+    }
+
+    const closestX = Math.max(player.x - halfSize, Math.min(pickup.x, player.x + halfSize));
+    const closestY = Math.max(player.y - halfSize, Math.min(pickup.y, player.y + halfSize));
+    const dx = pickup.x - closestX;
+    const dy = pickup.y - closestY;
+    if (dx * dx + dy * dy <= pickup.radius * pickup.radius) {
+      setActiveColor(pickup.color);
+      pickup.collected = true;
+      pickup.respawnTimer = 3;
+    }
+  }
+}
+
 function update(delta) {
   if (state !== 'playing') return;
 
@@ -526,6 +597,7 @@ function update(delta) {
   movePlayerAxis('x', player.vx * delta);
   movePlayerAxis('y', player.vy * delta);
   constrainPlayer();
+  updateColorPickups(delta);
 
   spawnTimer -= delta;
   if (spawnTimer <= 0) {
