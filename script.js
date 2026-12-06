@@ -9,7 +9,6 @@ const screenTitle = document.querySelector('#screen-title');
 const screenCopy = document.querySelector('#screen-copy');
 const activeColorLabel = document.querySelector('#active-color-label');
 const activeColorSwatch = document.querySelector('#active-color-swatch');
-const activeColorButton = document.querySelector('#active-color-button');
 const targetColorLabel = document.querySelector('#target-color-label');
 const targetColorSwatch = document.querySelector('#target-color-swatch');
 const gravityButton = document.querySelector('#gravity-button');
@@ -298,11 +297,6 @@ function advanceLevelMatch() {
   }
   updateColorDisplay();
   updateFinishGate();
-}
-
-function cycleActiveColor() {
-  const nextIndex = (colorNames.indexOf(activeColor) + 1) % colorNames.length;
-  setActiveColor(colorNames[nextIndex]);
 }
 
 function setGravityDirection(direction) {
@@ -1594,13 +1588,11 @@ function gameLoop(time) {
 
 playButton.addEventListener('click', playSelectedLevel);
 soundToggleButton.addEventListener('click', toggleSound);
-activeColorButton.addEventListener('click', cycleActiveColor);
 gravityButton.addEventListener('click', cycleGravityDirection);
 window.addEventListener('resize', resizeCanvas);
 window.addEventListener('keydown', (event) => {
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) event.preventDefault();
   if (gravityKeyDirections[event.key]) setGravityDirection(gravityKeyDirections[event.key]);
-  if (event.key.toLowerCase() === 'c') cycleActiveColor();
   keys.add(event.key);
   if ((event.key === ' ' || event.key === 'Enter') && state !== 'playing') playSelectedLevel();
 });

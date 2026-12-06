@@ -24,16 +24,16 @@
         <div class="screen-card">
           <div class="eyebrow" id="screen-eyebrow">A LITTLE COSMIC CHALLENGE</div>
           <h1 id="screen-title">Find your<br><span>safe orbit.</span></h1>
-          <p id="screen-copy">Steer with arrows/WASD. Match the blue, green, then yellow crystals to rotate gravity. Collect stars and reach the glowing exit to finish Level 1.</p>
+          <p id="screen-copy">Steer with arrows/WASD. Collect each revealed color crystal to switch color; match the target to rotate gravity. Collect stars and reach the glowing exit to finish Level 1.</p>
           <button id="play-button" type="button">LET’S PLAY <span aria-hidden="true">→</span></button>
           <div class="control-hint"><span class="keycap">↑</span><span class="keycap">←</span><span class="keycap">↓</span><span class="keycap">→</span> or <span class="keycap">W</span><span class="keycap">A</span><span class="keycap">S</span><span class="keycap">D</span> to move <span class="hint-divider">·</span> drag on touch</div>
         </div>
       </div>
       <div class="game-hud" aria-label="Game status">
         <div class="color-status" aria-label="Player and target colors">
-          <button class="color-readout color-picker" id="active-color-button" type="button" aria-label="Change player color">
+          <div class="color-readout" aria-label="Player color">
             <span class="color-readout-label">YOU</span><span class="color-swatch" id="active-color-swatch"></span><span id="active-color-label">BLUE</span>
-          </button>
+          </div>
           <div class="color-readout"><span class="color-readout-label">TARGET</span><span class="color-swatch" id="target-color-swatch"></span><span id="target-color-label">RED</span></div>
         </div>
         <div class="hud-metrics" aria-label="Run statistics">
