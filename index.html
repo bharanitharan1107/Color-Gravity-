@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090b18">
+  <title>Starfall — A Tiny Canvas Game</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="game-header">
+      <a class="brand" href="#" aria-label="Starfall home"><span class="brand-mark">✦</span> STARFALL</a>
+      <div class="game-hint">MATCH COLORS <span aria-hidden="true">·</span> REACH THE EXIT</div>
+      <button class="audio-toggle" id="sound-toggle" type="button" aria-label="Mute sound" aria-pressed="true">SOUND ON</button>
+      <div class="best-score">BEST <span id="best-score">0</span></div>
+    </header>
+
+    <section class="game-frame" aria-label="Starfall game">
+      <canvas id="game-canvas" aria-label="Climb platforms, match target-color crystals to rotate gravity, collect stars, dodge moving hazards, and reach the level exit.">
+        Your browser does not support HTML5 Canvas.
+      </canvas>
+      <div class="screen" id="screen">
+        <div class="screen-card">
+          <section class="menu-panel" id="main-menu-panel" aria-labelledby="screen-title">
+            <div class="eyebrow" id="screen-eyebrow">A LITTLE COSMIC CHALLENGE</div>
+            <h1 id="screen-title">Find your<br><span>safe orbit.</span></h1>
+            <p id="screen-copy">Match each color crystal to shift gravity, gather stars, and find the exit. Your campaign progress saves automatically.</p>
+            <div class="menu-actions">
+              <button id="play-button" class="menu-primary" type="button">LET’S PLAY <span aria-hidden="true">→</span></button>
+              <button id="level-selection-button" class="menu-secondary" type="button">LEVEL SELECTION</button>
+              <button id="instructions-button" class="menu-secondary" type="button">INSTRUCTIONS</button>
+              <button id="sound-settings-button" class="menu-secondary" type="button">SOUND SETTINGS</button>
+            </div>
+            <div class="control-hint"><span class="keycap">↑</span><span class="keycap">←</span><span class="keycap">↓</span><span class="keycap">→</span> or <span class="keycap">W</span><span class="keycap">A</span><span class="keycap">S</span><span class="keycap">D</span> to move <span class="hint-divider">·</span> drag on touch</div>
+          </section>
+          <section class="menu-panel" id="level-selection-panel" aria-labelledby="level-selection-title" hidden>
+            <div class="eyebrow">CAMPAIGN MAP</div>
+            <h1 id="level-selection-title">Choose your<br><span>next orbit.</span></h1>
+            <p>Complete each stage to unlock the next. Replay any level you have unlocked.</p>
+            <div class="campaign-progress" id="campaign-progress" aria-live="polite">CAMPAIGN 0/3 COMPLETE · LEVEL 1 UNLOCKED</div>
+            <div class="level-select" role="group" aria-label="Select an unlocked level">
+              <button class="level-select-button" type="button" data-level="1">
+                <span>LEVEL 1</span><small class="level-select-status">READY · BEST 0</small>
+              </button>
+              <button class="level-select-button" type="button" data-level="2" disabled>
+                <span>LEVEL 2</span><small class="level-select-status">LOCKED · BEST 0</small>
+              </button>
+              <button class="level-select-button" type="button" data-level="3" disabled>
+                <span>LEVEL 3</span><small class="level-select-status">LOCKED · BEST 0</small>
+              </button>
+            </div>
+            <button class="menu-back" id="level-selection-back" type="button">BACK TO MENU</button>
+          </section>
+          <section class="menu-panel" id="instructions-panel" aria-labelledby="instructions-title" hidden>
+            <div class="eyebrow">HOW TO PLAY</div>
+            <h1 id="instructions-title">Read the<br><span>gravity.</span></h1>
+            <p>Move with the arrow keys or WASD, or drag on the game field.</p>
+            <ul class="instructions-list">
+              <li>Collect the revealed color crystal to change your color.</li>
+              <li>Match the target color to rotate gravity and open the exit.</li>
+              <li>Collect stars for points and avoid moving and rotating hazards.</li>
+            </ul>
+            <button class="menu-back" id="instructions-back" type="button">BACK TO MENU</button>
+          </section>
+          <section class="menu-panel" id="sound-settings-panel" aria-labelledby="sound-settings-title" hidden>
+            <div class="eyebrow">AUDIO</div>
+            <h1 id="sound-settings-title">Tune your<br><span>orbit.</span></h1>
+            <p>Toggle sound effects and ambient music.</p>
+            <button class="menu-primary sound-settings-toggle" id="sound-settings-toggle" type="button" aria-pressed="true">SOUND ON</button>
+            <button class="menu-back" id="sound-settings-back" type="button">BACK TO MENU</button>
+          </section>
+          <section class="menu-panel pause-panel" id="pause-menu-panel" aria-labelledby="pause-title" hidden>
+            <div class="eyebrow">GAME PAUSED</div>
+            <h1 id="pause-title">Take a<br><span>breath.</span></h1>
+            <p>Your current run is safely on hold.</p>
+            <div class="menu-actions pause-actions">
+              <button class="menu-primary" id="resume-button" type="button">RESUME <span aria-hidden="true">→</span></button>
+              <button class="menu-secondary" id="restart-button" type="button">RESTART LEVEL</button>
+            </div>
+          </section>
+        </div>
+      </div>
+      <div class="game-hud" aria-label="Game status">
+        <div class="color-status" aria-label="Player and target colors">
+          <div class="color-readout" aria-label="Player color">
+            <span class="color-readout-label">YOU</span><span class="color-swatch" id="active-color-swatch"></span><span id="active-color-label">BLUE</span>
+          </div>
+          <div class="color-readout"><span class="color-readout-label">TARGET</span><span class="color-swatch" id="target-color-swatch"></span><span id="target-color-label">RED</span></div>
+        </div>
+        <div class="hud-metrics" aria-label="Run statistics">
+          <div class="hud-metric"><span class="hud-metric-label">SCORE</span><strong class="hud-metric-value" id="score" aria-live="polite">0</strong></div>
+          <div class="hud-metric" aria-label="Collected objects"><span class="hud-metric-label">COLLECTED</span><strong class="hud-metric-value" id="collected-objects">0</strong></div>
+          <div class="hud-metric" aria-label="Current level"><span class="hud-metric-label">LEVEL</span><strong class="hud-metric-value" id="current-level" title="Current stage">1</strong></div>
+        </div>
+        <div class="gravity-control-group">
+          <button class="gravity-button" id="gravity-button" type="button" aria-label="Change gravity direction. Current direction: down">GRAVITY ↓ DOWN</button>
+          <span class="gravity-hint" id="gravity-hint" aria-live="polite"></span>
+          <button class="pause-button" id="pause-button" type="button" aria-label="Pause game">PAUSE <span aria-hidden="true">Ⅱ</span></button>
+        </div>
+      </div>
+      <div class="mobile-controls" aria-label="Touch controls">
+        <button type="button" class="move-button" data-direction="up" aria-label="Move up">↑</button>
+        <button type="button" class="move-button" data-direction="left" aria-label="Move left">←</button>
+        <button type="button" class="move-button" data-direction="down" aria-label="Move down">↓</button>
+        <button type="button" class="move-button" data-direction="right" aria-label="Move right">→</button>
+      </div>
+    </section>
+
+    <footer class="game-footer">
+      <span>ONE SQUARE. INFINITE SPACE.</span>
+      <span>MADE FOR THE MOMENT <span class="footer-star">✦</span></span>
+    </footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
